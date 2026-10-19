@@ -1,0 +1,71 @@
+# Delivery Flow
+
+## Order of work
+
+1. Read the ADR issue and the specs. Run `toolchain.mjs verify`. Run `setup` if needed.
+2. Open the setup PR when setup changed files. Wait until the human merges it.
+3. Plan the slices with the human. Create the sub-issues. Wait for plan approval.
+4. Start one player for each slice that has no open predecessor. Give each its own git worktree.
+5. When a player sends `PLAYER_DONE`, start one referee for that slice.
+6. When a referee sends `REFEREE_DONE`, tell the human the result. With `merged: yes`, the PR is merged.
+   With `merged: no`, the PR is ready for the human to review.
+   When it sends `ESCALATION`, tell the human the verdict is NO-GO.
+7. On GO with no Flags, the referee merges the PR. Otherwise the human merges it.
+   The merge closes the sub-issue. The slice is done.
+8. Start a dependent slice only after its predecessor's referee finishes.
+
+## Worktrees and stacking
+
+- Create each player with `create_session`. Set `workspace_type: "worktree"`.
+- An independent slice uses the default branch as `base_branch`.
+- The referee starts a new worktree and branch from the player branch. Pass the player branch
+  as `base_branch`. The player commits all work first. The referee branch holds the slice PR.
+- The referee starts each enforcer in a new worktree from the referee branch. The enforcer
+  commits its fixes. The referee merges them into the referee branch with a fast-forward merge.
+- A dependent slice uses the predecessor referee branch (the PR branch) as `base_branch`.
+- When the human asks for changes on a predecessor PR, rebase each dependent slice branch
+  onto the new predecessor branch. Re-run the dependent slice gates after the rebase.
+
+## Referee budget
+
+The referee runs the gates on its own branch and issues a verdict: GO or NO-GO.
+On NO-GO, the referee starts an enforcer. The enforcer fixes the failing items.
+The referee does not fix code.
+
+Before the verdict, the referee runs the program and tests each acceptance criterion by hand
+(Playwright for a web UI, or an equivalent). A failed manual test is NO-GO.
+
+The referee has 3 attempts. An attempt is one enforcer pass, one gate run, and one manual test.
+The first gate run on the referee branch is free. It does not use an attempt.
+When the verdict is still NO-GO after attempt 3, the referee sends `ESCALATION`.
+The coach tells the human. Each attempt uses a fresh enforcer session.
+
+## Review feedback
+
+When the human requests changes on a slice PR:
+
+1. Read the PR comments.
+2. Start a fresh player from the PR comments and the sub-issue. Same budget: one gate attempt.
+3. When the player is done, start a fresh referee. Same budget: 3 enforcer passes.
+4. Do not reuse the earlier sessions.
+
+## Progress record
+
+The ADR issue with its closed sub-issues is the durable record. Do not write progress files.
+To resume, list the sub-issues of the ADR issue. Open sub-issues are not done.
+
+## Pull request
+
+The referee opens one PR for each slice. The PR body is the full referee report. The PR:
+
+- Links the sub-issue with `Closes #<n>`.
+- Starts with the verdict: `Verdict: GO`.
+- Gives one reason for each gate.
+- Holds the full output of `gate.mjs verdict` and `gate.mjs summary`.
+- Holds the code review findings against the ADR and against each acceptance criterion.
+- Holds the manual test evidence: steps, results, and screenshots or output.
+- Names every unavailable gate as `gate unavailable: <name>`.
+- Says `manual test unavailable: <reason>` when the program cannot be run.
+- Lists every changed threshold or toolchain file under a "Flags" heading.
+- Names the old-code issues filed, or says none.
+- Names the number of enforcer passes used.

@@ -1,0 +1,26 @@
+{
+  "name": "ai-utils-marketplace",
+  "metadata": {
+    "description": "AI utils marketplace",
+    "version": "1.0.0",
+    "pluginRoot": "./plugins"
+  },
+  "owner": {
+    "name": "terrybuck"
+  },
+  "plugins": [
+    {
+      "name": "playbook",
+      "source": "playbook",
+      "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures",
+      "version": "0.2.0-beta",
+      "agents": [
+        "./agents/gm.agent.md",
+        "./agents/coach.agent.md",
+        "./agents/player.agent.md",
+        "./agents/referee.agent.md",
+        "./agents/enforcer.agent.md"
+      ]
+    }
+  ]
+}

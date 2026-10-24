@@ -1,5 +1,6 @@
 ---
 name: enforcer
+model: claude-opus-5.5
 description: >
   Fixes what failed validation. Takes the failing gate items and review findings from the
   referee, fixes the code and tests, and hands back to the referee. Never runs the gates.

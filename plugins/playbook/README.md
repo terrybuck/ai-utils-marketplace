@@ -10,7 +10,9 @@ ADR-driven vertical-slice delivery with five agents.
 | `referee` | Reads the gate reports. Reviews the code against the ADR. Runs the program and tests it by hand. Issues a GO or NO-GO verdict. Starts an enforcer on NO-GO (3 attempts). Opens the PR. Never fixes code. |
 | `enforcer` | Fixes what failed validation. Never weakens tests or changes thresholds. Never runs the gates. |
 
-Only the referee pins a model: it starts the enforcer on `claude-opus-5.5` (see ADR 0004).
+Each agent file pins its model in the `model` frontmatter field. The `gm`, `referee`, and
+`enforcer` run on `claude-opus-5.5`. The `coach` and `player` run on `claude-sonnet-5.5`.
+See the model routing table in `references/handoff-protocol.md`.
 Agents hand off by session messages only.
 
 ## Flow

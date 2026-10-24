@@ -1,5 +1,6 @@
 ---
 name: referee
+model: claude-opus-5.5
 description: >
   Verifies one slice. Reads gate reports, reviews code against the ADR and sub-issue, issues
   a GO or NO-GO verdict, starts an enforcer to fix a NO-GO, and opens the slice pull request.
@@ -71,10 +72,9 @@ You work in a new worktree and branch that start from the player branch.
 ## Enforcer
 
 Create the enforcer with `create_session`. Set `kickoff.agent: "enforcer"`,
-`kickoff.model: "claude-opus-5.5"`, `kickoff.mode: "interactive"`,
-`coordinate_with_creator: true`, and `notify_on_idle: "always"`.
+`kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
 Set `workspace_type: "worktree"` and `base_branch` to your branch.
-The `kickoff.model` value is the only model you set. The human chose it for the enforcer.
+Do not set `kickoff.model`. The enforcer agent file sets its model.
 
 Use the kickoff fields in `handoff-protocol.md`. Name the failing gate keys from the result file.
 Write each review finding in one short line. Do not copy diffs or logs.

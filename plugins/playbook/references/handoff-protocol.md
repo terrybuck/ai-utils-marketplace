@@ -8,14 +8,27 @@ The referee prints it with `gate.mjs verdict` and writes it in the PR body and i
 
 - Create each role with `create_session`. Set `kickoff.agent`, `kickoff.mode: "interactive"`,
   `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-- Do not set `kickoff.model` for any role except the enforcer. The plan has no model control for them.
-- The referee sets `kickoff.model: "claude-opus-5.5"` for the enforcer. The human chose this model. See ADR 0004.
+- Do not set `kickoff.model` for any role. Each agent file sets its model in the `model`
+  frontmatter field. See "Model routing" below.
 - An idle notice carries no result. Send the result message with `send_session_message`
   before the session goes idle.
 - Reply to the creator session named in the kickoff prompt.
 - Keep a message short. Send coordinates, not copied bodies, diffs, or logs.
 - If a session dies, its work is lost. The coach reads the ADR issue. Closed sub-issues are done.
   The coach restarts each open slice from its sub-issue.
+
+## Model routing
+
+Each agent file pins one model in its frontmatter. The human chose these models.
+Change a model in the agent file only. Do not override it in a kickoff.
+
+| Agent | Model | Reason |
+|---|---|---|
+| gm | `claude-opus-5.5` | Deep questions and decision records |
+| coach | `claude-sonnet-5.5` | Planning and orchestration in many short turns |
+| player | `claude-sonnet-5.5` | TDD coding, where speed matters |
+| referee | `claude-opus-5.5` | Code review and verdicts need strong judgement |
+| enforcer | `claude-opus-5.5` | The model the human chose in ADR 0004 |
 
 ## Plugin path
 
@@ -48,8 +61,8 @@ Gate runs use `base` so that the whole slice is the Blocking scope.
 ## Enforcer kickoff prompt
 
 The referee creates the enforcer with `create_session`. Set `kickoff.agent: "enforcer"`,
-`kickoff.model: "claude-opus-5.5"`, `kickoff.mode: "interactive"`,
-`coordinate_with_creator: true`, and `notify_on_idle: "always"`. Set `workspace_type:
+`kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
+Do not set `kickoff.model`. Set `workspace_type:
 "worktree"` and set `base_branch` to the referee branch. The enforcer prompt has these fields:
 
 ```text

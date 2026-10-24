@@ -28,14 +28,24 @@ test("marketplace entry matches plugin.json", async () => {
   assert.deepEqual(entry.agents, pluginJson.agents);
 });
 
-test("agents have frontmatter and do not pin a model", async () => {
+const modelRouting = {
+  gm: "claude-opus-5.5",
+  coach: "claude-sonnet-5.5",
+  player: "claude-sonnet-5.5",
+  referee: "claude-opus-5.5",
+  enforcer: "claude-opus-5.5",
+};
+
+test("agents have frontmatter and pin the routed model", async () => {
   for (const agent of pluginJson.agents) {
     const text = await read(agent);
     const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
     assert.ok(match, `${agent} frontmatter`);
-    assert.match(match[1], /^name: \w+/m);
+    const name = /^name: (\w+)/m.exec(match[1])?.[1];
+    assert.ok(name, `${agent} name`);
     assert.match(match[1], /^description:/m);
-    assert.doesNotMatch(match[1], /^model:/m, `${agent} must not pin a model`);
+    const model = /^model: (\S+)/m.exec(match[1])?.[1];
+    assert.equal(model, modelRouting[name], `${agent} must pin ${modelRouting[name]}`);
   }
 });
 
@@ -59,14 +69,15 @@ test("role limits keep gate analysis out of the player and installs out of playe
   assert.match(coach, /Do not set `kickoff.model`/);
   assert.doesNotMatch(referee, /Fix mistakes in code and tests yourself/);
   assert.match(referee, /You do not fix code/);
-  assert.match(referee, /kickoff\.model: "claude-opus-5\.5"/);
+  assert.doesNotMatch(referee, /kickoff\.model: "/);
   const enforcer = await read("agents/enforcer.agent.md");
   assert.match(enforcer, /Never weaken a test/);
   assert.match(enforcer, /Never change a threshold/);
   assert.match(enforcer, /Do not run `gate\.mjs run`/);
   const handoff = await read("references/handoff-protocol.md");
   assert.match(handoff, /ENFORCER_DONE/);
-  assert.match(handoff, /claude-opus-5\.5/);
+  assert.match(handoff, /## Model routing/);
+  assert.doesNotMatch(handoff, /kickoff\.model: "/);
 });
 
 async function proseSentences(file) {

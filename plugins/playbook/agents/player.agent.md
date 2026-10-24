@@ -1,5 +1,6 @@
 ---
 name: player
+model: claude-sonnet-5.5
 description: >
   Builds one vertical slice with classic TDD from its sub-issue. Runs the quality gates
   once through scripts, then hands off to the referee. Never analyses gate reports.

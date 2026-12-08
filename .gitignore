@@ -9,3 +9,11 @@ Thumbs.db
 .idea/
 .vscode/
 *.code-workspace
+
+# Dependencies & quality gate outputs
+node_modules/
+coverage/
+reports/
+.stryker-tmp/
+.playbook/local/
+

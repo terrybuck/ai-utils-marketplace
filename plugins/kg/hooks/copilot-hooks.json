@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/kg-hook.mjs\" --event SessionStart",
+        "powershell": "node \"$env:PLUGIN_ROOT/scripts/kg-hook.mjs\" --event SessionStart",
+        "timeoutSec": 25
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/kg-hook.mjs\" --event PostToolUse",
+        "powershell": "node \"$env:PLUGIN_ROOT/scripts/kg-hook.mjs\" --event PostToolUse",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

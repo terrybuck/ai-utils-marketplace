@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "stack": "node",
+  "restore": [
+    "npm ci"
+  ],
+  "tools": [
+    {
+      "name": "crap4js",
+      "gate": "crap",
+      "ecosystem": "npm",
+      "check": {
+        "type": "npm-package",
+        "name": "crap4js"
+      },
+      "install": [
+        "npm install --save-dev crap4js"
+      ]
+    },
+    {
+      "name": "@stryker-mutator/core",
+      "gate": "mutation",
+      "ecosystem": "npm",
+      "check": {
+        "type": "npm-package",
+        "name": "@stryker-mutator/core"
+      },
+      "install": [
+        "npm install --save-dev @stryker-mutator/core"
+      ]
+    },
+    {
+      "name": "eslint",
+      "gate": "issues",
+      "ecosystem": "npm",
+      "check": {
+        "type": "npm-package",
+        "name": "eslint"
+      },
+      "install": [
+        "npm install --save-dev eslint"
+      ]
+    },
+    {
+      "name": "eslint-config",
+      "gate": "issues",
+      "ecosystem": "config",
+      "check": {
+        "type": "eslint-config"
+      },
+      "install": []
+    },
+    {
+      "name": "jscpd",
+      "gate": "duplication",
+      "ecosystem": "npm",
+      "check": {
+        "type": "npm-package",
+        "name": "jscpd",
+        "major": 4
+      },
+      "install": [
+        "npm install --save-dev jscpd@4"
+      ]
+    },
+    {
+      "name": "c8",
+      "gate": [
+        "crap",
+        "coverage"
+      ],
+      "ecosystem": "npm",
+      "check": {
+        "type": "npm-package",
+        "name": "c8"
+      },
+      "install": [
+        "npm install --save-dev c8"
+      ]
+    }
+  ],
+  "gates": {
+    "crap": {
+      "tool": "crap4js",
+      "command": "npx --no-install crap4js --format json --coverage-cmd \"npx --no-install c8 --reporter=lcov npm test\"",
+      "captureStdout": true,
+      "ignoreExit": true,
+      "report": {
+        "path": ".playbook/local/reports/crap.json",
+        "format": "crap4js-json"
+      }
+    },
+    "mutation": {
+      "tool": "@stryker-mutator/core",
+      "command": "npx --no-install stryker run --reporters json --testRunner command --commandRunner.command \"npm test\" --coverageAnalysis off",
+      "report": {
+        "path": "reports/mutation/mutation.json",
+        "format": "stryker-json"
+      }
+    },
+    "coverage": {
+      "tool": "c8",
+      "command": "npx --no-install c8 --reporter=lcov npm test",
+      "report": {
+        "path": "coverage/lcov.info",
+        "format": "lcov"
+      }
+    },
+    "issues": {
+      "tool": "eslint",
+      "command": "npx --no-install eslint . -f json",
+      "captureStdout": true,
+      "ignoreExit": true,
+      "report": {
+        "path": ".playbook/local/reports/issues.json",
+        "format": "eslint-json"
+      }
+    },
+    "duplication": {
+      "tool": "jscpd",
+      "command": "npx --no-install jscpd . --reporters json --output .playbook/local/reports/jscpd --silent --gitignore --ignore \"**/node_modules/**,**/coverage/**,**/reports/**,**/.playbook/**,**/bin/**,**/obj/**,**/TestResults/**\"",
+      "report": {
+        "path": ".playbook/local/reports/jscpd/jscpd-report.json",
+        "format": "jscpd-json"
+      }
+    }
+  }
+}

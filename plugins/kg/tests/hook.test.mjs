@@ -1,0 +1,243 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const hookScript = fileURLToPath(new URL("../scripts/kg-hook.mjs", import.meta.url));
+
+function buildChildEnv(cwd, env) {
+  const childEnv = {
+    PATH: process.env.PATH,
+    HOME: env.HOME || cwd,
+    KG_AUTO_BOOTSTRAP: "0",
+    ...env,
+  };
+  if (process.env.__STRYKER_ACTIVE_MUTANT__) {
+    childEnv.__STRYKER_ACTIVE_MUTANT__ = process.env.__STRYKER_ACTIVE_MUTANT__;
+  }
+  return childEnv;
+}
+
+function runHook(event, payload, { cwd, env = {} }) {
+  const args = event ? [hookScript, "--event", event] : [hookScript];
+  const stdout = execFileSync(process.execPath, args, {
+    cwd,
+    input: JSON.stringify(payload),
+    env: buildChildEnv(cwd, env),
+    encoding: "utf8",
+  });
+  return stdout.trim() ? JSON.parse(stdout.trim()) : null;
+}
+
+function runHookAsync(event, payload, { cwd, env = {} }) {
+  return new Promise((resolve, reject) => {
+    const args = event ? [hookScript, "--event", event] : [hookScript];
+    const child = spawn(process.execPath, args, {
+      cwd,
+      env: buildChildEnv(cwd, env),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { err += d; });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code !== 0) return reject(new Error(`hook exited ${code}: ${err}`));
+      resolve(out.trim() ? JSON.parse(out.trim()) : null);
+    });
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+
+function git(args, cwd) {
+  execFileSync("git", args, {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    },
+    stdio: "ignore",
+  });
+}
+
+test("SessionStart falls back to offline .kg/snapshot.json when server is unreachable", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-offline-"));
+  try {
+    mkdirSync(join(dir, ".kg"), { recursive: true });
+    writeFileSync(join(dir, ".kg", "config.json"), JSON.stringify({ graph: "demo_proj" }));
+    writeFileSync(join(dir, ".kg", "events.jsonl"), '{"seq":1,"ts":"2026-06-01T00:00:00Z","op":"upsert_action"}\n');
+    writeFileSync(
+      join(dir, ".kg", "snapshot.json"),
+      JSON.stringify({
+        nodes: [
+          { label: "Action", props: { id: "act:auth", title: "Fix auth timeout", status: "in_progress", kind: "slice" } },
+          { label: "Decision", props: { id: "dec:jwt", title: "Use JWT", status: "proposed" } },
+        ],
+        edges: [],
+      }),
+    );
+
+    const out = runHook(
+      "SessionStart",
+      { session_id: "sess-offline", cwd: dir, hook_event_name: "SessionStart" },
+      { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } },
+    );
+
+    assert.ok(out?.hookSpecificOutput?.additionalContext);
+    assert.match(out.hookSpecificOutput.additionalContext, /KG offline snapshot: demo_proj/);
+    assert.match(out.hookSpecificOutput.additionalContext, /act:auth: Fix auth timeout/);
+    assert.match(out.hookSpecificOutput.additionalContext, /Pending ADRs: dec:jwt/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart pulls live brief from mock KG server and exports CLAUDE_ENV_FILE", async () => {
+  const server = createServer((req, res) => {
+    if (req.url === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address();
+
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-live-"));
+  const binDir = join(dir, "fakebin");
+  const envFile = join(dir, "session.env");
+  try {
+    mkdirSync(binDir, { recursive: true });
+    const fakeKg = join(binDir, "kg");
+    writeFileSync(
+      fakeKg,
+      `#!/usr/bin/env node
+const cmd = process.argv[2];
+if (cmd === "sync") process.exit(0);
+if (cmd === "brief") {
+  console.log("Frontier: act:1 Build hook (open)");
+  process.exit(0);
+}
+process.exit(0);
+`,
+    );
+    chmodSync(fakeKg, 0o755);
+
+    mkdirSync(join(dir, ".kg"), { recursive: true });
+    writeFileSync(join(dir, ".kg", "config.json"), JSON.stringify({ graph: "live_proj" }));
+    writeFileSync(join(dir, ".kg", "events.jsonl"), '{"seq":1,"ts":"2026-06-01T00:00:00Z"}\n');
+
+    const out = await runHookAsync(
+      "SessionStart",
+      { session_id: "sess-live", cwd: dir, hook_event_name: "SessionStart" },
+      {
+        cwd: dir,
+        env: {
+          KG_URL: `http://127.0.0.1:${port}`,
+          PATH: `${binDir}:${process.env.PATH}`,
+          CLAUDE_ENV_FILE: envFile,
+          CLAUDE_PLUGIN_DATA: join(dir, "data"),
+        },
+      },
+    );
+
+    assert.match(out.hookSpecificOutput.additionalContext, /Frontier: act:1 Build hook/);
+    const exported = readFileSync(envFile, "utf8");
+    assert.match(exported, new RegExp(`KG_URL='http://127\\.0\\.0\\.1:${port}'`));
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart nudges kg-ingest on uninitialized project and stays silent on .kgignore", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-uninit-"));
+  try {
+    writeFileSync(join(dir, "package.json"), '{"name":"sample"}\n');
+    const out = runHook(
+      "SessionStart",
+      { session_id: "sess-uninit", cwd: dir, hook_event_name: "SessionStart" },
+      { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } },
+    );
+    assert.match(out.hookSpecificOutput.additionalContext, /kg-ingest/);
+
+    writeFileSync(join(dir, ".kgignore"), "");
+    const ignored = runHook(
+      "SessionStart",
+      { session_id: "sess-ignored", cwd: dir, hook_event_name: "SessionStart" },
+      { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } },
+    );
+    assert.equal(ignored, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PostToolUse and Stop emit soft nudges without blocking and Stop only nudges once", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-push-"));
+  const dataDir = join(dir, "plugin-data");
+  try {
+    git(["init", "-q"], dir);
+    mkdirSync(join(dir, ".kg"), { recursive: true });
+    writeFileSync(join(dir, ".kg", "config.json"), JSON.stringify({ graph: "push_proj" }));
+    writeFileSync(join(dir, ".kg", "events.jsonl"), '{"seq":1,"ts":"2026-06-01T00:00:00Z"}\n');
+    writeFileSync(join(dir, "app.js"), "console.log(1);\n");
+    git(["add", "."], dir);
+    git(["commit", "-q", "-m", "initial"], dir);
+
+    const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: dataDir };
+
+    // Initialize session state
+    runHook("SessionStart", { session_id: "sess-push", cwd: dir }, { cwd: dir, env });
+
+    // PostToolUse on git commit without KG update -> soft reminder
+    const post = runHook(
+      "PostToolUse",
+      {
+        session_id: "sess-push",
+        cwd: dir,
+        tool_name: "Bash",
+        tool_input: { command: 'git commit -m "feat: add auth"' },
+      },
+      { cwd: dir, env },
+    );
+    assert.match(post.hookSpecificOutput.additionalContext, /without updating the Knowledge Graph/);
+
+    // Modify a code file and trigger Stop -> soft systemMessage (never decision: block)
+    writeFileSync(join(dir, "app.js"), "console.log(2);\n");
+    const stop1 = runHook("Stop", { session_id: "sess-push", cwd: dir }, { cwd: dir, env });
+    assert.equal(stop1.decision, undefined);
+    assert.match(stop1.systemMessage, /app\.js/);
+
+    // Second Stop in same session -> silent (loop-safe)
+    const stop2 = runHook("Stop", { session_id: "sess-push", cwd: dir }, { cwd: dir, env });
+    assert.equal(stop2, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Supports Copilot CLI camelCase payloads", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-copilot-"));
+  try {
+    writeFileSync(join(dir, "README.md"), "# Demo\n");
+    const out = runHook(
+      null,
+      { sessionId: "copilot-1", cwd: dir, hookEventName: "sessionStart" },
+      { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } },
+    );
+    assert.match(out.additionalContext, /kg-ingest/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

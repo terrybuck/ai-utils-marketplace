@@ -1,0 +1,40 @@
+name: Quality Gates
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Restore dependencies & prepare gates
+        run: node plugins/playbook/scripts/gate.mjs prepare
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Run quality gates
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+        run: |
+          set -euo pipefail
+          node plugins/playbook/scripts/gate.mjs run --base "$BASE_REF"
+          node plugins/playbook/scripts/gate.mjs verdict
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            node plugins/playbook/scripts/gate.mjs summary >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -12,12 +12,15 @@ const hookScript = fileURLToPath(new URL("../scripts/kg-hook.mjs", import.meta.u
 function buildChildEnv(cwd, env) {
   const childEnv = {
     PATH: process.env.PATH,
-    HOME: env.HOME || cwd,
+    HOME: env.HOME || join(tmpdir(), "kg-test-home"),
     KG_AUTO_BOOTSTRAP: "0",
     ...env,
   };
   if (process.env.__STRYKER_ACTIVE_MUTANT__) {
     childEnv.__STRYKER_ACTIVE_MUTANT__ = process.env.__STRYKER_ACTIVE_MUTANT__;
+  }
+  if (process.env.NODE_V8_COVERAGE) {
+    childEnv.NODE_V8_COVERAGE = process.env.NODE_V8_COVERAGE;
   }
   return childEnv;
 }
@@ -79,6 +82,8 @@ test("SessionStart falls back to offline .kg/snapshot.json when server is unreac
       JSON.stringify({
         nodes: [
           { label: "Action", props: { id: "act:auth", title: "Fix auth timeout", status: "in_progress", kind: "slice" } },
+          { label: "Action", props: { id: "act:next", title: "Add retry", status: "open", kind: "slice" } },
+          { label: "Finding", props: { id: "fnd:timeout", title: "Idle pool drops", blocking: true, status: "open" } },
           { label: "Decision", props: { id: "dec:jwt", title: "Use JWT", status: "proposed" } },
         ],
         edges: [],
@@ -94,6 +99,7 @@ test("SessionStart falls back to offline .kg/snapshot.json when server is unreac
     assert.ok(out?.hookSpecificOutput?.additionalContext);
     assert.match(out.hookSpecificOutput.additionalContext, /KG offline snapshot: demo_proj/);
     assert.match(out.hookSpecificOutput.additionalContext, /act:auth: Fix auth timeout/);
+    assert.match(out.hookSpecificOutput.additionalContext, /fnd:timeout: Idle pool drops/);
     assert.match(out.hookSpecificOutput.additionalContext, /Pending ADRs: dec:jwt/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

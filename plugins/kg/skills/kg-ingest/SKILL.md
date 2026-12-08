@@ -44,7 +44,9 @@ When the hook reports drift (`N commits since last KG update` or high-signal fil
 1. **Inspect only what changed since the last KG event:**
    ```bash
    LAST_TS=$(tail -n 1 .kg/events.jsonl | node -e "const l=require('fs').readFileSync(0,'utf8').trim(); console.log(l ? JSON.parse(l).ts : '')")
-   git log --since="$LAST_TS" --stat -- . ':(exclude).kg'
+   if [ -n "$LAST_TS" ]; then
+     git log --first-parent -m --since="$LAST_TS" --stat -- . ':(exclude).kg'
+   fi
    ```
 2. **Pull current KG state** (`kg brief --summary` and `kg plan`) so you reuse existing IDs instead of duplicating nodes.
 3. **Apply targeted delta updates via `kg batch --stdin`:**

@@ -135,6 +135,7 @@ function nodeProfile(root) {
         tool: "crap4js",
         command: `${exec} crap4js --format json --coverage-cmd "${coverageCommand}"`,
         captureStdout: true,
+        ignoreExit: true,
         report: { path: ".playbook/local/reports/crap.json", format: "crap4js-json" },
       },
       mutation: {

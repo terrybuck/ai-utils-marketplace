@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   bootstrapKgBinary,
   exportSessionEnv,
@@ -55,14 +56,28 @@ async function readStdinJson() {
   }
 }
 
-function getStatePath(sessionId, env = process.env) {
-  const safeId = String(sessionId || "default").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
-  const baseDir = env.CLAUDE_PLUGIN_DATA || env.COPILOT_PLUGIN_DATA || env.PLUGIN_DATA || tmpdir();
-  return join(baseDir, `kg-hook-state-${safeId}.json`);
+function getStatePath(sessionId, cwd, env = process.env) {
+  const rawId = String(sessionId || "").trim();
+  const safeId = rawId
+    ? rawId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64)
+    : `cwd_${createHash("sha256").update(resolve(cwd || process.cwd())).digest("hex").slice(0, 12)}`;
+
+  const pluginData = env.CLAUDE_PLUGIN_DATA || env.COPILOT_PLUGIN_DATA || env.PLUGIN_DATA;
+  if (pluginData) {
+    return join(pluginData, `kg-hook-state-${safeId}.json`);
+  }
+  const uid = typeof process.getuid === "function" ? String(process.getuid()) : "user";
+  const userTmpDir = join(tmpdir(), `kg-hook-${uid}`);
+  try {
+    mkdirSync(userTmpDir, { recursive: true, mode: 0o700 });
+  } catch {
+    // Non-fatal
+  }
+  return join(userTmpDir, `state-${safeId}.json`);
 }
 
-function readSessionState(sessionId, env = process.env) {
-  const p = getStatePath(sessionId, env);
+function readSessionState(sessionId, cwd, env = process.env) {
+  const p = getStatePath(sessionId, cwd, env);
   if (!existsSync(p)) return {};
   try {
     return JSON.parse(readFileSync(p, "utf8"));
@@ -71,14 +86,20 @@ function readSessionState(sessionId, env = process.env) {
   }
 }
 
-function writeSessionState(sessionId, state, env = process.env) {
-  const p = getStatePath(sessionId, env);
+function writeSessionState(sessionId, cwd, state, env = process.env) {
+  const p = getStatePath(sessionId, cwd, env);
   try {
-    mkdirSync(join(p, ".."), { recursive: true });
-    writeFileSync(p, JSON.stringify(state), "utf8");
+    mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+    writeFileSync(p, JSON.stringify(state), { encoding: "utf8", mode: 0o600 });
   } catch {
     // Non-fatal
   }
+}
+
+function parseNonNegativeInt(raw, fallback) {
+  if (raw == null || String(raw).trim() === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
 }
 
 function parseRemoteGraphNames(rawOutput) {
@@ -92,7 +113,6 @@ function parseRemoteGraphNames(rawOutput) {
       return parsed.graphs.map((g) => (typeof g === "string" ? g : g?.name || g?.graph)).filter(Boolean);
     }
   } catch {
-    // Fallback: line-oriented text
     return rawOutput
       .split(/\r?\n/)
       .map((l) => l.trim().split(/\s+/)[0])
@@ -101,26 +121,47 @@ function parseRemoteGraphNames(rawOutput) {
   return [];
 }
 
+function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env }) {
+  const graphName = workspace.config?.graph || suggestedGraph;
+  if (conn.reachable && conn.trusted && kgBin) {
+    runKg(kgBin, ["sync"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 4000 });
+    const brief = runKg(kgBin, ["brief", "--summary"], {
+      cwd: workspace.root,
+      url: conn.url,
+      env,
+      timeoutMs: 5000,
+    });
+    if (brief.ok && brief.stdout) {
+      return `[KG ${conn.mode}: ${graphName} @ ${conn.url}]\n${brief.stdout}`;
+    }
+  }
+  const offline = summarizeOfflineSnapshot(workspace.kgDir, graphName);
+  return offline || `[KG offline: ${graphName}] Server unreachable at ${conn.url} and no .kg/snapshot.json found.`;
+}
+
 async function handleSessionStart({ cwd, sessionId, harness, env }) {
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored) return null;
 
   const conn = await resolveConnection({ configUrl: workspace.config?.url, env });
   let kgBin = findKgBinary(env);
-  if (!kgBin && conn.reachable) {
+  if (!kgBin && conn.reachable && conn.trusted) {
     kgBin = await bootstrapKgBinary({ url: conn.url, env });
   }
 
-  exportSessionEnv({
-    envFile: env.CLAUDE_ENV_FILE,
-    url: conn.url,
-    kgBin,
-    actor: harness === "copilot" ? "agent:copilot" : "agent:claude",
-  });
+  if (conn.trusted) {
+    exportSessionEnv({
+      envFile: env.CLAUDE_ENV_FILE,
+      url: conn.url,
+      kgBin,
+      actor: harness === "copilot" ? "agent:copilot" : "agent:claude",
+    });
+  }
 
   const lastEvent = readLastKgEvent(workspace.kgDir);
   writeSessionState(
     sessionId,
+    workspace.root,
     {
       startedAtMs: Date.now(),
       initialEventMtimeMs: lastEvent?.mtimeMs || 0,
@@ -134,19 +175,17 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
   const projectMarkers = workspace.kgDir ? [] : detectProjectMarkers(workspace.root);
 
   let remoteGraphs = [];
-  if (!workspace.kgDir && projectMarkers.length > 0 && conn.reachable && kgBin) {
+  if (!workspace.kgDir && projectMarkers.length > 0 && conn.reachable && conn.trusted && kgBin) {
     const res = runKg(kgBin, ["graphs"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 4000 });
     if (res.ok) remoteGraphs = parseRemoteGraphNames(res.stdout);
   }
 
-  const commitThreshold = Number(env.KG_DRIFT_COMMITS) || 5;
-  const staleDaysThreshold = Number(env.KG_DRIFT_DAYS) || 7;
   const drift = workspace.kgDir
     ? detectGitDrift({
         cwd: workspace.root,
         lastEventTs: lastEvent?.ts || null,
-        commitThreshold,
-        staleDaysThreshold,
+        commitThreshold: parseNonNegativeInt(env.KG_DRIFT_COMMITS, 5),
+        staleDaysThreshold: parseNonNegativeInt(env.KG_DRIFT_DAYS, 7),
       })
     : null;
 
@@ -160,38 +199,12 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
   });
 
   const sections = [];
-
   if (workspace.kgDir) {
-    const graphName = workspace.config?.graph || suggestedGraph;
-    if (conn.reachable && kgBin) {
-      // Best-effort sync before pulling brief
-      runKg(kgBin, ["sync"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 5000 });
-      const brief = runKg(kgBin, ["brief", "--summary"], {
-        cwd: workspace.root,
-        url: conn.url,
-        env,
-        timeoutMs: 6000,
-      });
-      if (brief.ok && brief.stdout) {
-        sections.push(`[KG ${conn.mode}: ${graphName} @ ${conn.url}]\n${brief.stdout}`);
-      } else {
-        const offline = summarizeOfflineSnapshot(workspace.kgDir, graphName);
-        if (offline) sections.push(offline);
-      }
-    } else {
-      const offline = summarizeOfflineSnapshot(workspace.kgDir, graphName);
-      if (offline) {
-        sections.push(offline);
-      } else {
-        sections.push(`[KG offline: ${graphName}] Server unreachable at ${conn.url} and no .kg/snapshot.json found.`);
-      }
-    }
+    sections.push(pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env }));
   }
-
   if (assessment.message) {
     sections.push(assessment.message);
   }
-
   if (workspace.kgDir) {
     sections.push(
       "KG workflow: check `kg context <id>` before coding; mark `in_progress` when starting; " +
@@ -211,9 +224,10 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
 function wasKgUpdatedInSession(kgDir, state) {
   const lastEvent = readLastKgEvent(kgDir);
   if (!lastEvent) return false;
-  const countIncreased = state.initialEventCount != null && lastEvent.count > state.initialEventCount;
-  const mtimeIncreased = Boolean(state.initialEventMtimeMs && lastEvent.mtimeMs > state.initialEventMtimeMs);
-  return countIncreased || mtimeIncreased;
+  if (state.initialEventCount != null && lastEvent.count > state.initialEventCount) return true;
+  if (state.initialEventMtimeMs && lastEvent.mtimeMs > state.initialEventMtimeMs) return true;
+  if (state.startedAtMs && lastEvent.mtimeMs >= state.startedAtMs) return true;
+  return false;
 }
 
 function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
@@ -229,7 +243,7 @@ function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored || !workspace.kgDir) return null;
 
-  const state = readSessionState(sessionId, env);
+  const state = readSessionState(sessionId, workspace.root, env);
   if (wasKgUpdatedInSession(workspace.kgDir, state)) return null;
 
   return formatHookOutput({
@@ -241,11 +255,13 @@ function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
   });
 }
 
-function handleStop({ cwd, sessionId, harness, env }) {
+function handleStop({ cwd, payload, sessionId, harness, env }) {
+  if (payload?.stop_hook_active) return null;
+
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored || !workspace.kgDir) return null;
 
-  const state = readSessionState(sessionId, env);
+  const state = readSessionState(sessionId, workspace.root, env);
   if (state.stopNudged) return null;
 
   const { hasChanges, files } = hasCodeChangesOutsideKg(workspace.root);
@@ -253,7 +269,7 @@ function handleStop({ cwd, sessionId, harness, env }) {
 
   if (wasKgUpdatedInSession(workspace.kgDir, state)) return null;
 
-  writeSessionState(sessionId, { ...state, stopNudged: true }, env);
+  writeSessionState(sessionId, workspace.root, { ...state, stopNudged: true }, env);
 
   const sample = files.slice(0, 5).join(", ");
   const more = files.length > 5 ? ` (+${files.length - 5} more)` : "";
@@ -272,7 +288,7 @@ async function main() {
   const harness = detectHarness(payload);
   const event = normalizeEventName(args.event || payload.hook_event_name || payload.hookEventName || payload.event);
   const cwd = payload.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const sessionId = payload.session_id || payload.sessionId || "default";
+  const sessionId = payload.session_id || payload.sessionId || "";
 
   let output = null;
   if (event === "SessionStart") {
@@ -280,7 +296,7 @@ async function main() {
   } else if (event === "PostToolUse") {
     output = handlePostToolUse({ cwd, payload, sessionId, harness, env: process.env });
   } else if (event === "Stop") {
-    output = handleStop({ cwd, sessionId, harness, env: process.env });
+    output = handleStop({ cwd, payload, sessionId, harness, env: process.env });
   }
 
   if (output) {

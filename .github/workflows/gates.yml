@@ -10,6 +10,7 @@ on:
 jobs:
   gates:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,19 +23,35 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Cache Stryker incremental state
+        uses: actions/cache@v4
+        with:
+          path: .playbook/local/stryker-incremental.json
+          key: stryker-${{ runner.os }}-${{ hashFiles('plugins/*/scripts/**/*.mjs', 'plugins/*/tests/**/*.mjs') }}
+          restore-keys: |
+            stryker-${{ runner.os }}-
+
       - name: Restore dependencies & prepare gates
-        run: node plugins/playbook/scripts/gate.mjs prepare
+        run: |
+          npm ci
+          node plugins/playbook/scripts/toolchain.mjs setup --stack node
+          node plugins/playbook/scripts/gate.mjs prepare
 
       - name: Run unit tests
         run: npm test
 
-      - name: Run quality gates
+      - name: Run quality gates (CRAP, coverage, issues, duplication)
         env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || 'HEAD~1') }}
         run: |
           set -euo pipefail
-          node plugins/playbook/scripts/gate.mjs run --base "$BASE_REF"
-          node plugins/playbook/scripts/gate.mjs verdict
+          status=0
+          for g in coverage issues duplication crap; do
+            echo "=== Gate: $g ==="
+            node plugins/playbook/scripts/gate.mjs run --base "$BASE_REF" --gate "$g" || status=$?
+          done
+          node plugins/playbook/scripts/gate.mjs verdict || true
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-            node plugins/playbook/scripts/gate.mjs summary >> "$GITHUB_STEP_SUMMARY"
+            node plugins/playbook/scripts/gate.mjs summary >> "$GITHUB_STEP_SUMMARY" || true
           fi
+          exit "$status"

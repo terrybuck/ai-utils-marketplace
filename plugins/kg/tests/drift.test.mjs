@@ -107,6 +107,16 @@ test("detectGitDrift detects high-signal doc commits after last KG event", () =>
     assert.equal(after.drifted, true);
     assert.equal(after.commitsSinceKg, 1);
     assert.deepEqual(after.highSignalFiles, ["docs/adr-001.md"]);
+
+    // Commit .kg/events.jsonl alongside README.md -> must not false-positive when lastEventTs is null
+    writeFileSync(join(dir, "README.md"), "# Updated\n");
+    writeFileSync(join(dir, ".kg", "events.jsonl"), '{"seq":2,"ts":"2026-01-03T00:00:00Z"}\n');
+    git(["add", "."], dir);
+    git(["commit", "-q", "-m", "sync kg with readme", "--date", "2026-01-03T00:00:00Z"], dir);
+
+    const sameCommit = detectGitDrift({ cwd: dir, lastEventTs: null });
+    assert.equal(sameCommit.drifted, false);
+    assert.equal(sameCommit.commitsSinceKg, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

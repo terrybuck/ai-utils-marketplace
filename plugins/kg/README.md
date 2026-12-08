@@ -28,13 +28,14 @@ Automatic Knowledge Graph hooks and skills for **local** and **remote** agent se
 | `KG_CF_ACCESS_CLIENT_SECRET` / `CF_ACCESS_CLIENT_SECRET` | Optional Cloudflare Access client secret | — |
 | `KG_ACTOR` | Actor ID recorded on writes | `agent:claude` / `agent:copilot` |
 | `KG_AUTO_BOOTSTRAP` | Set `0` to disable auto-downloading `kg` CLI | enabled |
+| `KG_ALLOW_CONFIG_URL` | Set `1` to allow sending auth/bootstrapping from non-local `.kg/config.json` URLs | disabled |
 | `KG_DRIFT_COMMITS` | Commit count threshold for drift notice | `5` |
 | `KG_DRIFT_DAYS` | Stale days threshold (with >= 1 commit) for drift notice | `7` |
 
 ## Harness Support
 
 - **Claude Code:** Uses `hooks/hooks.json` automatically when installed from the marketplace.
-- **Copilot CLI:** Uses `hooks/copilot-hooks.json` (camelCase `sessionStart` / `postToolUse` / `sessionEnd` events) with the same `scripts/kg-hook.mjs` entrypoint.
+- **Copilot CLI:** Copy `hooks/copilot-hooks.json` into your repository's `.github/hooks/` directory (or `~/.copilot/hooks/`), pointing `PLUGIN_ROOT` to the installed plugin directory. Both harnesses execute the same `scripts/kg-hook.mjs` entrypoint.
 
 ## Tests
 

@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/kg-hook.mjs\" --event SessionStart",
-            "timeout": 15
+            "timeout": 25
           }
         ]
       }

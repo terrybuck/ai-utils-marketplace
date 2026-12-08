@@ -19,10 +19,14 @@ kg health
 # Remote / Cloud VM (with KG_TOKEN env var set)
 export KG_URL="${KG_URL:-https://kg.cognitions.net}"
 export KG_ACTOR="${KG_ACTOR:-agent:claude}"
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v kg >/dev/null 2>&1; then
   mkdir -p ~/.local/bin
-  printf 'header = "Authorization: Bearer %s"\n' "$KG_TOKEN" \
-    | curl -fsS --config - "${KG_URL}/cli/kg.mjs" -o ~/.local/bin/kg
+  {
+    printf 'header = "Authorization: Bearer %s"\n' "$KG_TOKEN"
+    [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && printf 'header = "CF-Access-Client-Id: %s"\n' "$CF_ACCESS_CLIENT_ID"
+    [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ] && printf 'header = "CF-Access-Client-Secret: %s"\n' "$CF_ACCESS_CLIENT_SECRET"
+  } | curl -fsS --config - "${KG_URL}/cli/kg.mjs" -o ~/.local/bin/kg
   chmod +x ~/.local/bin/kg
 fi
 kg health

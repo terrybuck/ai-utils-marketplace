@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 const PROJECT_MARKERS = [
@@ -39,12 +40,16 @@ export function findKgWorkspace(startDir) {
 }
 
 /**
- * Check whether a directory looks like a real project (not $HOME or /tmp).
+ * Check whether a directory looks like a real project (excluding $HOME and tmpdir).
  */
 export function detectProjectMarkers(dir) {
+  const resolved = resolve(dir);
+  if (resolved === resolve(homedir()) || resolved === resolve(tmpdir())) {
+    return [];
+  }
   const found = [];
   for (const marker of PROJECT_MARKERS) {
-    if (existsSync(join(dir, marker))) found.push(marker);
+    if (existsSync(join(resolved, marker))) found.push(marker);
   }
   return found;
 }
@@ -62,7 +67,7 @@ export function suggestGraphName(dir) {
 }
 
 /**
- * Read the last event line from `.kg/events.jsonl` to inspect seq and timestamp.
+ * Read the last valid JSON event line from `.kg/events.jsonl` to inspect seq and timestamp.
  */
 export function readLastKgEvent(kgDir) {
   if (!kgDir) return null;
@@ -73,7 +78,18 @@ export function readLastKgEvent(kgDir) {
     if (!content) return null;
     const lines = content.split(/\r?\n/).filter(Boolean);
     if (lines.length === 0) return null;
-    const last = JSON.parse(lines[lines.length - 1]);
+
+    let last = null;
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      try {
+        last = JSON.parse(lines[i]);
+        break;
+      } catch {
+        continue;
+      }
+    }
+    if (!last || typeof last !== "object") return null;
+
     return {
       seq: last.seq ?? lines.length,
       ts: last.ts || null,
@@ -85,6 +101,16 @@ export function readLastKgEvent(kgDir) {
   } catch {
     return null;
   }
+}
+
+function filterByLabel(nodes, label) {
+  const matched = [];
+  for (const n of nodes) {
+    if (n.label === label || (Array.isArray(n.labels) && n.labels.includes(label))) {
+      matched.push(n);
+    }
+  }
+  return matched;
 }
 
 /**
@@ -99,19 +125,17 @@ export function summarizeOfflineSnapshot(kgDir, graphName = "unknown") {
 
   const nodes = Array.isArray(snap.nodes) ? snap.nodes : [];
   const edges = Array.isArray(snap.edges) ? snap.edges : [];
-  const byLabel = (label) => nodes.filter((n) => n.label === label || (Array.isArray(n.labels) && n.labels.includes(label)));
 
-  const actions = byLabel("Action");
-  const decisions = byLabel("Decision");
-  const findings = byLabel("Finding");
+  const actions = filterByLabel(nodes, "Action");
+  const decisions = filterByLabel(nodes, "Decision");
+  const findings = filterByLabel(nodes, "Finding");
 
   const inProgress = actions.filter((a) => (a.props?.status || a.status) === "in_progress");
   const openActions = actions.filter((a) => (a.props?.status || a.status) === "open" && (a.props?.kind || a.kind) !== "workstream");
   const pendingDecisions = decisions.filter((d) => (d.props?.status || d.status) === "proposed");
-  const blockingFindings = findings.filter((f) => {
-    const p = f.props || f;
-    return p.blocking === true && p.status !== "resolved";
-  });
+  const blockingFindings = findings.filter(
+    (f) => (f.props?.blocking ?? f.blocking) === true && (f.props?.status || f.status) !== "resolved",
+  );
 
   const lines = [
     `[KG offline snapshot: ${graphName}] ${nodes.length} nodes, ${edges.length} edges (read-only; server unreachable)`,

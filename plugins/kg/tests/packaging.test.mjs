@@ -9,14 +9,15 @@ const readJson = async (path) => JSON.parse(await read(path));
 
 const pluginJson = await readJson("plugin.json");
 
-test("plugin.json lists existing hooks and skills and .claude-plugin points to it", async () => {
+test("plugin.json lists existing hooks and skills and .claude-plugin/plugin.json matches", async () => {
   assert.equal(pluginJson.name, "kg");
   assert.ok(existsSync(new URL(pluginJson.hooks, root)), pluginJson.hooks);
   assert.ok(Array.isArray(pluginJson.skills) && pluginJson.skills.length === 2);
   for (const skillDir of pluginJson.skills) {
     assert.ok(existsSync(new URL(`${skillDir}/SKILL.md`, root)), `${skillDir}/SKILL.md`);
   }
-  assert.equal((await read(".claude-plugin/plugin.json")).trim(), "../plugin.json");
+  const claudeManifest = await readJson(".claude-plugin/plugin.json");
+  assert.deepEqual(claudeManifest, pluginJson);
 });
 
 test("marketplace entry matches plugin.json", async () => {
@@ -52,7 +53,7 @@ test("hooks/copilot-hooks.json follows Copilot CLI v1 schema", async () => {
   assert.equal(doc.version, 1);
   assert.ok(Array.isArray(doc.hooks.sessionStart));
   assert.ok(Array.isArray(doc.hooks.postToolUse));
-  assert.ok(Array.isArray(doc.hooks.sessionEnd));
+  assert.match(doc.hooks.sessionStart[0].powershell, /\$env:PLUGIN_ROOT/);
 });
 
 test("bundled skills have valid YAML frontmatter", async () => {

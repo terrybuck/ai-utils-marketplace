@@ -38,6 +38,17 @@ export function isGitRepo(cwd) {
   return runGit(["rev-parse", "--is-inside-work-tree"], cwd) === "true";
 }
 
+function getRepoPrefix(cwd) {
+  const prefix = runGit(["rev-parse", "--show-prefix"], cwd);
+  return prefix ? prefix.replace(/\\/g, "/") : "";
+}
+
+function stripPrefix(filePath, prefix) {
+  const norm = String(filePath || "").replace(/\\/g, "/");
+  if (!prefix) return norm;
+  return norm.startsWith(prefix) ? norm.slice(prefix.length) : norm;
+}
+
 /**
  * Inspect git history since the last KG update to determine if the codebase
  * has drifted enough to warrant incremental ingestion.
@@ -54,8 +65,14 @@ export function detectGitDrift({
   }
 
   let sinceIso = lastEventTs;
-  if (!sinceIso) {
-    sinceIso = runGit(["log", "-1", "--format=%cI", "--", ".kg/events.jsonl"], cwd);
+  let lastKgCommitHash = null;
+  const lastKgLine = runGit(["log", "-1", "--format=%H %cI", "--", ".kg/events.jsonl"], cwd);
+  if (lastKgLine) {
+    const [hash, commitIso] = lastKgLine.split(/\s+/);
+    lastKgCommitHash = hash || null;
+    if (!sinceIso && commitIso) {
+      sinceIso = commitIso;
+    }
   }
   if (!sinceIso) {
     return { isGit: true, drifted: false, commitsSinceKg: 0, highSignalFiles: [], daysSinceKg: 0 };
@@ -63,14 +80,29 @@ export function detectGitDrift({
 
   const lastMs = Date.parse(sinceIso);
   const daysSinceKg = Number.isFinite(lastMs) ? Math.max(0, (nowMs - lastMs) / 86_400_000) : 0;
+  // Offset by +1s so git's inclusive --since does not re-match a commit made at the exact lastEventTs second
+  const querySinceIso = Number.isFinite(lastMs) ? new Date(lastMs + 1000).toISOString() : sinceIso;
 
-  // Exclude commits that only touched .kg/
+  // Use --first-parent -m so merge commits surface changed files, and --relative for monorepo subdirs
   const logOut = runGit(
-    ["log", `--since=${sinceIso}`, "--name-only", "--pretty=format:COMMIT:%H", "--", ".", ":(exclude).kg"],
+    [
+      "-c",
+      "core.quotePath=false",
+      "log",
+      "--first-parent",
+      "-m",
+      "--relative",
+      `--since=${querySinceIso}`,
+      "--name-only",
+      "--pretty=format:COMMIT:%H",
+      "--",
+      ".",
+      ":(exclude).kg",
+    ],
     cwd,
   );
   if (!logOut) {
-    return { isGit: true, drifted: false, commitsSinceKg: 0, highSignalFiles: [], daysSinceKg };
+    return { isGit: true, drifted: false, commitsSinceKg: 0, highSignalFiles: [], daysSinceKg: Math.floor(daysSinceKg) };
   }
 
   const commits = new Set();
@@ -84,6 +116,7 @@ export function detectGitDrift({
       currentCommit = line.slice("COMMIT:".length);
       continue;
     }
+    if (currentCommit && currentCommit === lastKgCommitHash) continue;
     if (line.startsWith(".kg/")) continue;
     if (currentCommit) commits.add(currentCommit);
     changedFiles.add(line);
@@ -107,13 +140,14 @@ export function detectGitDrift({
 }
 
 /**
- * Check if the working tree has non-.kg code changes (unstaged or staged).
+ * Check if the working tree under `cwd` has non-.kg code changes (unstaged or staged).
+ * Uses NUL-delimited porcelain output to handle spaces, unicode, renames, and subdirectories.
  */
 export function hasCodeChangesOutsideKg(cwd) {
   if (!isGitRepo(cwd)) return { hasChanges: false, files: [] };
   let raw = "";
   try {
-    raw = execFileSync("git", ["status", "--porcelain"], {
+    raw = execFileSync("git", ["-c", "core.quotePath=false", "status", "--porcelain", "-z", "--", "."], {
       cwd,
       encoding: "utf8",
       timeout: 3000,
@@ -122,12 +156,24 @@ export function hasCodeChangesOutsideKg(cwd) {
   } catch {
     return { hasChanges: false, files: [] };
   }
-  if (!raw.trim()) return { hasChanges: false, files: [] };
-  const files = raw
-    .split(/\r?\n/)
-    .filter((line) => line.length >= 4)
-    .map((line) => line.slice(3).trim())
-    .filter((f) => f && !f.startsWith(".kg/") && f !== ".kg");
+  if (!raw) return { hasChanges: false, files: [] };
+
+  const prefix = getRepoPrefix(cwd);
+  const tokens = raw.split("\0");
+  const files = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const entry = tokens[i];
+    if (!entry || entry.length < 4) continue;
+    const xy = entry.slice(0, 2);
+    const rel = stripPrefix(entry.slice(3), prefix);
+    // For renames/copies (R/C), the next NUL token is the original path; consume it.
+    if (xy.includes("R") || xy.includes("C")) {
+      i += 1;
+    }
+    if (rel && !rel.startsWith(".kg/") && rel !== ".kg") {
+      files.push(rel);
+    }
+  }
   return { hasChanges: files.length > 0, files };
 }
 

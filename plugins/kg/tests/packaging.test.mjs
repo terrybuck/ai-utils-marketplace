@@ -65,3 +65,39 @@ test("bundled skills have valid YAML frontmatter", async () => {
     assert.match(match[1], /^description:\s+\S+/m);
   }
 });
+
+function extractSteSentences(markdown) {
+  const withoutFrontmatter = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+  const withoutFences = withoutFrontmatter.replace(/```[\s\S]*?```/g, "");
+  const result = [];
+  for (const raw of withoutFences.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("|")) continue;
+    const cleaned = trimmed
+      .replace(/`[^`]*`/g, "CODE")
+      .replace(/\*\*/g, "")
+      .replace(/^(?:[-*]|\d+\.)\s+/, "");
+    for (const part of cleaned.split(/(?<=[.!?])\s+/)) {
+      if (part.trim()) result.push(part.trim());
+    }
+  }
+  return result;
+}
+
+test("kg skill and README prose follows Simplified Technical English (<= 25 words, no weak modals)", async () => {
+  const docs = ["README.md", ...pluginJson.skills.map((dir) => `${dir}/SKILL.md`)];
+  const violations = [];
+  for (const doc of docs) {
+    for (const sentence of extractSteSentences(await read(doc))) {
+      const words = sentence.split(/\s+/).filter(Boolean);
+      if (words.length > 25) {
+        violations.push(`${doc} (${words.length} words): ${sentence}`);
+      }
+      if (/\b(should|may|might)\b/i.test(sentence)) {
+        violations.push(`${doc} (weak modal): ${sentence}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+

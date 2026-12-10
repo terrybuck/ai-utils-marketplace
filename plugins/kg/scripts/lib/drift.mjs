@@ -200,16 +200,15 @@ export function assessIngestionState({
       return {
         status: "unattached_remote_graph",
         message:
-          `KG notice: Graph "${suggestedGraph}" already exists on the KG server, but .kg/ is not initialized in this checkout. ` +
+          `KG notice: Graph "${suggestedGraph}" exists on the server, but .kg/ is missing locally. ` +
           `Run \`kg init ${suggestedGraph} && kg sync\` to attach it.`,
       };
     }
     return {
       status: "uninitialized",
       message:
-        `KG notice: This project (${suggestedGraph || "repo"}) has no Knowledge Graph (.kg/) yet. ` +
-        `If starting real project work or onboarding this repo, offer to run the \`kg-ingest\` skill to bootstrap it. ` +
-        `(Add an empty \`.kgignore\` file to opt out.)`,
+        `KG notice: Project "${suggestedGraph || "repo"}" has no Knowledge Graph (.kg/). ` +
+        `Run the \`kg-ingest\` skill to bootstrap it. Add an empty \`.kgignore\` file to opt out.`,
     };
   }
 
@@ -218,15 +217,15 @@ export function assessIngestionState({
     return {
       status: "empty",
       message:
-        `KG notice: Graph "${graphName}" is initialized in .kg/ but has no events yet (seq: 0). ` +
-        `Use the \`kg-ingest\` skill to survey the repository and seed phases, constraints, actions, and artifacts.`,
+        `KG notice: Graph "${graphName}" has no events yet (seq: 0). ` +
+        `Run the \`kg-ingest\` skill to seed phases, constraints, actions, and artifacts.`,
     };
   }
 
   if (drift?.drifted) {
     const details = [];
     if (drift.commitsSinceKg > 0) {
-      details.push(`${drift.commitsSinceKg} commit${drift.commitsSinceKg === 1 ? "" : "s"} since last KG update`);
+      details.push(`${drift.commitsSinceKg} commit${drift.commitsSinceKg === 1 ? "" : "s"} after last KG update`);
     }
     if (drift.highSignalFiles.length > 0) {
       const sample = drift.highSignalFiles.slice(0, 8).join(", ");
@@ -237,7 +236,7 @@ export function assessIngestionState({
       status: "drifted",
       message:
         `KG drift detected (${details.join("; ")}). ` +
-        `Consider incremental ingestion via the \`kg-ingest\` skill before or after your task so the graph reflects these changes.`,
+        `Run \`kg-ingest\` Mode B to update the graph.`,
     };
   }
 

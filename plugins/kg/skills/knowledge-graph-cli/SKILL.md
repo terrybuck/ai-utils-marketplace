@@ -1,14 +1,20 @@
 ---
 name: knowledge-graph-cli
-description: Use the self-updating `kg` CLI to read, search, audit, bootstrap/ingest, and update the `locally_hosted_kg` Knowledge Graph in local or remote sessions. Use whenever checking project plans, roadmap, ready frontier, decisions, findings, or recording completed work and architectural trade-offs.
+description: Use the `kg` CLI to read, search, audit, ingest, and update the Knowledge Graph in local or remote sessions.
 ---
 # Knowledge Graph CLI (`kg`)
 
-Use the self-updating `kg` CLI (from `terrybuck/locally_hosted_kg`) to inspect and update the Knowledge Graph over HTTP (`http://127.0.0.1:8787` locally, or `https://kg.cognitions.net` in remote/cloud sessions).
+Use the `kg` CLI to inspect and update the Knowledge Graph over HTTP.
+The CLI connects to `http://127.0.0.1:8787` in local sessions.
+The CLI connects to `https://kg.cognitions.net` in remote sessions.
 
-## 1. Local & Remote Connection
+## 1. Local and Remote Connection
 
-The `kg` plugin's `SessionStart` hook auto-detects local vs. remote sessions, bootstraps `kg` if missing, and exports `KG_URL`, `KG_ACTOR`, and `PATH`. If running manually:
+The `SessionStart` hook detects local or remote mode automatically.
+The hook installs `kg` when the binary is missing.
+The hook exports `KG_URL`, `KG_ACTOR`, and `PATH` to `CLAUDE_ENV_FILE`.
+
+Run these commands for manual setup:
 
 ```bash
 # Local
@@ -32,9 +38,12 @@ fi
 kg health
 ```
 
-If the server is unreachable (`exit 3`), read `.kg/snapshot.json` for read-only context; writes require the live server.
+When the server is unreachable (`exit 3`), read `.kg/snapshot.json` for read-only context.
+Writes require a live KG server.
 
 ## 2. Core Read Commands
+
+Run these commands to inspect the graph:
 
 ```bash
 kg sync                                                # reconcile .kg/events.jsonl <-> server
@@ -51,7 +60,9 @@ kg graphs
 
 ## 3. Core Write Commands
 
-Every write requires an actor (`KG_ACTOR` or `-a`) and rationale (`-r`). Prefer `--dry-run` first if unsure, and `--stdin` for multi-line payloads or `kg batch`.
+Every write command must include an actor (`KG_ACTOR` or `-a`) and a rationale (`-r`).
+Use `--dry-run` to preview a write before execution.
+Use `--stdin` for multi-line payloads or `kg batch`.
 
 ```bash
 # Start and complete work (--evidence is required for done)
@@ -73,8 +84,8 @@ kg resolve-finding <finding_id> --resolution "How resolved" -r "Verified fix"
 
 ## 4. Guardrails
 
-- **No hard deletes:** Use `supersede-action`, `set-status ... obsolete|deferred`, or `resolve-finding`.
-- **No cycles** on `DEPENDS_ON` or `PART_OF`.
-- **Evidence required** to mark an `Action` `done`.
-- **Human-gated ADRs:** Agents propose decisions; humans approve them.
-- **Commit `.kg/`:** Every write auto-updates `.kg/events.jsonl` and `.kg/snapshot.json`. Commit them alongside code changes.
+- Do not hard-delete nodes. Use `supersede-action`, `set-status ... obsolete|deferred`, or `resolve-finding`.
+- Do not create cycles on `DEPENDS_ON` or `PART_OF` edges.
+- You must pass `--evidence` when you mark an `Action` as `done`.
+- Propose architectural decisions as `proposed`. Do not self-approve decisions.
+- Commit `.kg/events.jsonl` and `.kg/snapshot.json` with your code changes.

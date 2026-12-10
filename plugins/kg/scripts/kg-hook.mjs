@@ -207,9 +207,8 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
   }
   if (workspace.kgDir) {
     sections.push(
-      "KG workflow: check `kg context <id>` before coding; mark `in_progress` when starting; " +
-        "record blockers/root causes with `kg finding` and trade-offs with `kg propose-decision`; " +
-        "mark `done` with `--evidence` when verified.",
+      "KG workflow: Check `kg context <id>` before coding. Mark `in_progress` at start. " +
+        "Record blockers with `kg finding` and ADRs with `kg propose-decision`. Mark `done` with `--evidence`.",
     );
   }
 
@@ -249,8 +248,8 @@ function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
   return formatHookOutput({
     event: "PostToolUse",
     context:
-      "KG reminder: You just committed or opened a PR without updating the Knowledge Graph in this session. " +
-      "If this completed an action, resolved a finding, or changed architecture, update it with `kg` and commit `.kg/`.",
+      "KG reminder: You committed or opened a PR without updating the Knowledge Graph. " +
+      "Update the graph with `kg` and commit `.kg/` when scope, findings, or decisions change.",
     harness,
   });
 }
@@ -276,8 +275,8 @@ function handleStop({ cwd, payload, sessionId, harness, env }) {
   return formatHookOutput({
     event: "Stop",
     systemMessage:
-      `KG reminder: ${files.length} file${files.length === 1 ? "" : "s"} modified (${sample}${more}) ` +
-      `without a Knowledge Graph update in this session. Consider recording progress, findings, or evidence with \`kg\`.`,
+      `KG reminder: ${files.length} file${files.length === 1 ? "" : "s"} changed (${sample}${more}) ` +
+      `without a Knowledge Graph update. Record progress, findings, or evidence with \`kg\`.`,
     harness,
   });
 }

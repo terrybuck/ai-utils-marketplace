@@ -21,14 +21,24 @@ import {
   normalizeEventName,
 } from "./lib/output.mjs";
 import {
+  buildNudgeMessage,
+  canNudge,
+  computeMetrics,
+  decideNudge,
+  detectPromptSignal,
+  detectToolSignals,
+  markNudged,
+  parseNudgeConfig,
+  recordSignals,
+  syncKgBaseline,
+} from "./lib/nudge.mjs";
+import {
   detectProjectMarkers,
   findKgWorkspace,
   readLastKgEvent,
   suggestGraphName,
   summarizeOfflineSnapshot,
 } from "./lib/workspace.mjs";
-
-const COMMIT_OR_PR_RE = /\b(git\s+(commit|merge)\b|gh\s+pr\s+(create|merge)\b)/;
 
 function parseArgs(argv) {
   let event = null;
@@ -159,6 +169,9 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
   }
 
   const lastEvent = readLastKgEvent(workspace.kgDir);
+  const startMetrics = workspace.kgDir
+    ? computeMetrics(workspace.root, lastEvent, parseNudgeConfig(env))
+    : { files: 0, commits: 0 };
   writeSessionState(
     sessionId,
     workspace.root,
@@ -166,6 +179,9 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
       startedAtMs: Date.now(),
       initialEventMtimeMs: lastEvent?.mtimeMs || 0,
       initialEventCount: lastEvent?.count || 0,
+      baselineMs: Date.now(),
+      filesBase: startMetrics.files,
+      commitsBase: startMetrics.commits,
       stopNudged: false,
     },
     env,
@@ -229,38 +245,89 @@ function wasKgUpdatedInSession(kgDir, state) {
   return false;
 }
 
-function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
-  const toolName = String(payload.tool_name || payload.toolName || "").toLowerCase();
-  if (toolName && !["bash", "shell", "run_command", "terminal"].includes(toolName)) {
-    return null;
+const SHELL_TOOLS = ["bash", "shell", "powershell", "run_command", "terminal"];
+const METRICS_INTERVAL_MS = 60_000;
+
+async function evaluateNudge({ workspace, state, sessionId, env, nowMs, force }) {
+  const config = parseNudgeConfig(env);
+  if (!canNudge(state, nowMs, config)) return { state, nudge: null };
+
+  const due = force || nowMs - (state.lastMetricsMs || 0) >= METRICS_INTERVAL_MS;
+  if (!due) return { state, nudge: null };
+
+  const lastEvent = readLastKgEvent(workspace.kgDir);
+  const metrics = computeMetrics(workspace.root, lastEvent, config);
+  let next = syncKgBaseline({ ...state, lastMetricsMs: nowMs }, lastEvent, metrics, nowMs);
+  if (next.filesBase == null) next = { ...next, filesBase: metrics.files, commitsBase: metrics.commits };
+
+  const decision = await decideNudge({ state: next, metrics, nowMs, config, env });
+  if (!decision.due) {
+    writeSessionState(sessionId, workspace.root, next, env);
+    return { state: next, nudge: null };
   }
-
-  const toolInput = payload.tool_input || payload.toolArgs || {};
-  const cmd = typeof toolInput === "string" ? toolInput : String(toolInput.command || toolInput.cmd || "");
-  if (!COMMIT_OR_PR_RE.test(cmd)) return null;
-
-  const workspace = findKgWorkspace(cwd);
-  if (workspace.ignored || !workspace.kgDir) return null;
-
-  const state = readSessionState(sessionId, workspace.root, env);
-  if (wasKgUpdatedInSession(workspace.kgDir, state)) return null;
-
-  return formatHookOutput({
-    event: "PostToolUse",
-    context:
-      "KG reminder: You committed or opened a PR without updating the Knowledge Graph. " +
-      "Update the graph with `kg` and commit `.kg/` when scope, findings, or decisions change.",
-    harness,
-  });
+  const nudge = buildNudgeMessage(decision);
+  next = markNudged(next, nowMs, metrics);
+  writeSessionState(sessionId, workspace.root, next, env);
+  return { state: next, nudge };
 }
 
-function handleStop({ cwd, payload, sessionId, harness, env }) {
-  if (payload?.stop_hook_active) return null;
+function handleUserPromptSubmit({ cwd, payload, sessionId, env }) {
+  if (!detectPromptSignal(payload.prompt)) return null;
+  const workspace = findKgWorkspace(cwd);
+  if (workspace.ignored || !workspace.kgDir) return null;
+  const state = readSessionState(sessionId, workspace.root, env);
+  writeSessionState(sessionId, workspace.root, recordSignals(state, ["direction"], Date.now()), env);
+  return null;
+}
+
+async function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
+  const toolName = String(payload.tool_name || payload.toolName || "").toLowerCase();
+  const toolInput = payload.tool_input || payload.toolArgs || {};
 
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored || !workspace.kgDir) return null;
 
-  const state = readSessionState(sessionId, workspace.root, env);
+  const nowMs = Date.now();
+  const signals = detectToolSignals(toolName, toolInput);
+  let state = readSessionState(sessionId, workspace.root, env);
+  if (signals.length > 0) {
+    state = recordSignals(state, signals, nowMs);
+    writeSessionState(sessionId, workspace.root, state, env);
+  }
+
+  const sections = [];
+  if (SHELL_TOOLS.includes(toolName) && signals.includes("commit") && !wasKgUpdatedInSession(workspace.kgDir, state)) {
+    sections.push(
+      "KG reminder: You committed or opened a PR without updating the Knowledge Graph. " +
+        "Update the graph with `kg` and commit `.kg/` when scope, findings, or decisions change.",
+    );
+  }
+
+  const { nudge } = await evaluateNudge({
+    workspace,
+    state,
+    sessionId,
+    env,
+    nowMs,
+    force: signals.some((s) => s !== "commit"),
+  });
+  if (nudge) sections.push(nudge);
+
+  if (sections.length === 0) return null;
+  return formatHookOutput({ event: "PostToolUse", context: sections.join("\n\n"), harness });
+}
+
+async function handleStop({ cwd, payload, sessionId, harness, env }) {
+  if (payload?.stop_hook_active || payload?.stopHookActive) return null;
+
+  const workspace = findKgWorkspace(cwd);
+  if (workspace.ignored || !workspace.kgDir) return null;
+
+  let state = readSessionState(sessionId, workspace.root, env);
+  const { nudge } = await evaluateNudge({ workspace, state, sessionId, env, nowMs: Date.now(), force: true });
+  if (nudge) return formatHookOutput({ event: "Stop", blockReason: nudge, harness });
+
+  state = readSessionState(sessionId, workspace.root, env);
   if (state.stopNudged) return null;
 
   const { hasChanges, files } = hasCodeChangesOutsideKg(workspace.root);
@@ -292,10 +359,12 @@ async function main() {
   let output = null;
   if (event === "SessionStart") {
     output = await handleSessionStart({ cwd, sessionId, harness, env: process.env });
+  } else if (event === "UserPromptSubmit") {
+    output = handleUserPromptSubmit({ cwd, payload, sessionId, env: process.env });
   } else if (event === "PostToolUse") {
-    output = handlePostToolUse({ cwd, payload, sessionId, harness, env: process.env });
+    output = await handlePostToolUse({ cwd, payload, sessionId, harness, env: process.env });
   } else if (event === "Stop") {
-    output = handleStop({ cwd, payload, sessionId, harness, env: process.env });
+    output = await handleStop({ cwd, payload, sessionId, harness, env: process.env });
   }
 
   if (output) {

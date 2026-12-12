@@ -23,12 +23,32 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 
 - Remind the agent after `git commit`, `git merge`, or `gh pr create` when `.kg/` has no session update.
 - Emit one soft reminder on `Stop` when code files change without a KG update.
-- Always exit with code `0`. Do not block turns or break sessions.
+- Always exit with code `0`. Do not break sessions.
+
+### Smart KG Nudges (`UserPromptSubmit`, `PostToolUse`, and `Stop`)
+
+- Track signals: a grilling or domain-modeling skill, a new ADR file or ADR issue, and direction-change phrases in a prompt.
+- Store only a timestamp for each signal. The hook never stores prompt text.
+- Track drift: changed files, commits since the last KG event, and a time ceiling.
+- Treat a grilling session or an ADR as a strong signal. It always triggers a nudge.
+- Send other triggers to the Jev model when `TYPESAFE_API_KEY` is set. Jev receives counts and labels only. It never receives prompts, code, or paths.
+- Nudge on the rules alone when Jev is unavailable.
+- Deliver the nudge as context after a tool call. On `Stop`, block once to ask the agent for one more turn. The hook skips the block when `stop_hook_active` is true.
+- Throttle nudges with a cooldown and a session maximum.
 
 ## Environment Variables
 
 | Variable | Purpose | Default |
 |---|---|---|
+| `KG_NUDGE` | Set `0` to disable smart nudges | enabled |
+| `KG_NUDGE_COOLDOWN_MIN` | Minutes between nudges | `10` |
+| `KG_NUDGE_CEILING_MIN` | Minutes of code changes before a time nudge | `45` |
+| `KG_NUDGE_FILES` | Changed files that trigger a nudge | `5` |
+| `KG_NUDGE_MAX` | Maximum nudges per session | `5` |
+| `TYPESAFE_API_KEY` | API key for the Jev decision model | — |
+| `KG_JEV` | Set `0` to disable Jev calls | enabled |
+| `KG_JEV_THRESHOLD` | Minimum Jev score (0 to 1) for a nudge | `0.5` |
+| `KG_JEV_URL` | Jev endpoint URL | `https://api.typesafe.ai/v1/systemone` |
 | `KG_URL` | Explicit KG server URL | Auto (`127.0.0.1:8787` local, or `KG_REMOTE_URL` when `KG_TOKEN` is set) |
 | `KG_REMOTE_URL` | Remote KG fallback URL when `KG_TOKEN` is set | `https://kg.cognitions.net` |
 | `KG_TOKEN` | Bearer token for remote KG server | — |

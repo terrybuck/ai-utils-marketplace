@@ -1,8 +1,17 @@
 /**
  * Format hook output cleanly for Claude Code or Copilot CLI.
- * Always produces exit-0 compatible output (soft nudges only, never hard-blocks).
+ * Always produces exit-0 compatible output. A Stop block (`blockReason`) asks the agent for one more turn.
  */
-export function formatHookOutput({ event, context = null, systemMessage = null, harness = "claude" }) {
+export function formatHookOutput({
+  event,
+  context = null,
+  systemMessage = null,
+  blockReason = null,
+  harness = "claude",
+}) {
+  if (blockReason && event === "Stop") {
+    return JSON.stringify({ decision: "block", reason: blockReason });
+  }
   if (!context && !systemMessage) return null;
 
   if (harness === "copilot") {
@@ -27,7 +36,6 @@ export function formatHookOutput({ event, context = null, systemMessage = null, 
   }
 
   if (event === "Stop") {
-    // Soft nudge only: never emit decision: "block"
     if (systemMessage || context) {
       return JSON.stringify({ systemMessage: systemMessage || context });
     }
@@ -55,6 +63,9 @@ export function normalizeEventName(raw) {
     sessionstart: "SessionStart",
     posttooluse: "PostToolUse",
     stop: "Stop",
+    agentstop: "Stop",
+    userpromptsubmit: "UserPromptSubmit",
+    userpromptsubmitted: "UserPromptSubmit",
     sessionend: "Stop",
   };
   return map[s.toLowerCase()] || s;

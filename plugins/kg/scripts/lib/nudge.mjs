@@ -7,7 +7,7 @@ const GRILL_SKILL_RE = /grill|domain-modeling/i;
 const ADR_PATH_RE = /(^|\/)adrs?\/|adr[-_]\d+/i;
 const ADR_ISSUE_RE = /\bgh\s+issue\s+create\b/;
 const DIRECTION_RE =
-  /\b(change (of )?(direction|plan|course)|new (direction|approach|plan)|pivot(ing)?|scrap (that|this|it)|start over|instead of|rather than|switch(ing)? (to|over)|let'?s (switch|change|go with)|rip out|abandon)\b/i;
+  /\b(change (of )?(direction|plan|course)|new (direction|approach|plan)|pivot(ing)?|scrap (that|this|it)|start over|rip out|abandon)\b/i;
 const FILE_WRITE_TOOLS = new Set(["create", "edit", "write", "multiedit", "apply_patch", "str_replace_editor"]);
 const SHELL_TOOLS = new Set(["bash", "shell", "powershell", "run_command", "terminal"]);
 const STRONG_REASONS = new Set(["grilling", "adr"]);
@@ -139,9 +139,10 @@ export function syncKgBaseline(state, lastEvent, metrics, nowMs) {
   return { ...state, sig, kgCount: lastEvent.count, baselineMs: nowMs, filesBase: metrics.files, commitsBase: 0 };
 }
 
-export function collectReasons({ state, metrics, nowMs, config }) {
+export function collectReasons({ state, metrics, nowMs, config, atStop = false }) {
   const sig = state.sig || {};
-  const reasons = ["grilling", "adr", "direction"].filter((r) => sig[r]);
+  // Grilling is only counted at turn end, after the agent has finished the session.
+  const reasons = ["grilling", "adr", "direction"].filter((r) => sig[r] && (r !== "grilling" || atStop));
   if (metrics.files - (state.filesBase || 0) >= config.files) reasons.push("files");
   if (metrics.commits - (state.commitsBase || 0) >= config.commits) reasons.push("commits");
   const since = Math.max(state.baselineMs || 0, state.lastNudgeMs || 0);
@@ -176,13 +177,15 @@ function defaultKind(reasons) {
  * Decide whether to nudge. Strong signals always nudge. Other triggers go to Jev when a key is set,
  * and nudge on their own when Jev is unavailable.
  */
-export async function decideNudge({ state, metrics, nowMs, config, env = process.env, ask = askJev }) {
-  const reasons = collectReasons({ state, metrics, nowMs, config });
+export async function decideNudge({ state, metrics, nowMs, config, env = process.env, ask = askJev, atStop = false }) {
+  const reasons = collectReasons({ state, metrics, nowMs, config, atStop });
   if (reasons.length === 0) return { due: false, reasons };
   if (reasons.some((r) => STRONG_REASONS.has(r))) {
     return { due: true, reasons, kind: "decision", source: "rules" };
   }
   const jev = await ask({ state: buildJevState({ reasons, state, metrics, nowMs }), env });
+  // A direction phrase alone is too noisy to nudge without Jev confirming it.
+  if (!jev && reasons.every((r) => r === "direction")) return { due: false, reasons, source: "rules" };
   if (!jev) return { due: true, reasons, kind: defaultKind(reasons), source: "rules" };
   if (jev.noul < config.jevThreshold) return { due: false, reasons, source: "jev" };
   const kind = HOW_TEXT[jev.kind] ? jev.kind : defaultKind(reasons);

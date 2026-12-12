@@ -260,7 +260,7 @@ function setupNudgeRepo(prefix) {
   return dir;
 }
 
-test("Grilling skill triggers a PostToolUse nudge and the Stop hook blocks once", () => {
+test("Grilling skill waits for Stop, then blocks once and survives a resume", () => {
   const dir = setupNudgeRepo("kg-hook-grill-");
   const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
   try {
@@ -270,16 +270,37 @@ test("Grilling skill triggers a PostToolUse nudge and the Stop hook blocks once"
       { session_id: "sess-grill", cwd: dir, tool_name: "Skill", tool_input: { skill: "grilling" } },
       { cwd: dir, env },
     );
-    assert.match(post.hookSpecificOutput.additionalContext, /KG update needed.*grilling/);
+    assert.equal(post, null);
 
-    // Signals were cleared by the nudge, so a plain Stop stays quiet.
+    const stop = runHook("Stop", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env });
+    assert.equal(stop.decision, "block");
+    assert.match(stop.reason, /KG update needed.*grilling/);
+
+    // Resume keeps the cooldown, and the nudge cleared the signal.
+    runHook("SessionStart", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env });
     assert.equal(runHook("Stop", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("Direction prompt plus Stop blocks with a reason, and stop_hook_active prevents loops", () => {
+test("ADR file write nudges in PostToolUse", () => {
+  const dir = setupNudgeRepo("kg-hook-adr-");
+  const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
+  try {
+    runHook("SessionStart", { session_id: "sess-adr", cwd: dir }, { cwd: dir, env });
+    const post = runHook(
+      "PostToolUse",
+      { session_id: "sess-adr", cwd: dir, tool_name: "Write", tool_input: { file_path: "docs/adr/0001-x.md" } },
+      { cwd: dir, env },
+    );
+    assert.match(post.hookSpecificOutput.additionalContext, /KG update needed.*ADR/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Direction prompt alone does not block without Jev", () => {
   const dir = setupNudgeRepo("kg-hook-dir-");
   const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
   try {
@@ -289,12 +310,8 @@ test("Direction prompt plus Stop blocks with a reason, and stop_hook_active prev
       { session_id: "sess-dir", cwd: dir, prompt: "Let's pivot and scrap that plan" },
       { cwd: dir, env },
     );
-    const active = runHook("Stop", { session_id: "sess-dir", cwd: dir, stop_hook_active: true }, { cwd: dir, env });
-    assert.equal(active, null);
-
     const stop = runHook("Stop", { session_id: "sess-dir", cwd: dir }, { cwd: dir, env });
-    assert.equal(stop.decision, "block");
-    assert.match(stop.reason, /KG update needed.*direction/);
+    assert.equal(stop?.decision, undefined);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

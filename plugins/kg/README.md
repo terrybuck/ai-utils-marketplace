@@ -30,7 +30,8 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 - Track signals: a grilling or domain-modeling skill, a new ADR file or ADR issue, and direction-change phrases in a prompt.
 - Store only a timestamp for each signal. The hook never stores prompt text.
 - Track drift: changed files, commits since the last KG event, and a time ceiling.
-- Treat a grilling session or an ADR as a strong signal. It always triggers a nudge.
+- Treat a grilling session or an ADR as a strong signal. An ADR nudges at once. A grilling session nudges at the end of the turn.
+- Treat a direction-change phrase as a weak signal. It nudges only when Jev confirms it or other drift exists.
 - Send other triggers to the Jev model when `TYPESAFE_API_KEY` is set. Jev receives counts and labels only. It never receives prompts, code, or paths.
 - Nudge on the rules alone when Jev is unavailable.
 - Deliver the nudge as context after a tool call. On `Stop`, block once to ask the agent for one more turn. The hook skips the block when `stop_hook_active` is true.

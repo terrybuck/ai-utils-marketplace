@@ -169,6 +169,7 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
   }
 
   const lastEvent = readLastKgEvent(workspace.kgDir);
+  const previous = readSessionState(sessionId, workspace.root, env);
   const startMetrics = workspace.kgDir
     ? computeMetrics(workspace.root, lastEvent, parseNudgeConfig(env))
     : { files: 0, commits: 0 };
@@ -176,6 +177,12 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
     sessionId,
     workspace.root,
     {
+      // Keep throttle state so resume and compaction do not reset the nudge budget.
+      ...(previous.nudgeCount != null && {
+        nudgeCount: previous.nudgeCount,
+        lastNudgeMs: previous.lastNudgeMs,
+        sig: previous.sig,
+      }),
       startedAtMs: Date.now(),
       initialEventMtimeMs: lastEvent?.mtimeMs || 0,
       initialEventCount: lastEvent?.count || 0,
@@ -248,7 +255,7 @@ function wasKgUpdatedInSession(kgDir, state) {
 const SHELL_TOOLS = ["bash", "shell", "powershell", "run_command", "terminal"];
 const METRICS_INTERVAL_MS = 60_000;
 
-async function evaluateNudge({ workspace, state, sessionId, env, nowMs, force }) {
+async function evaluateNudge({ workspace, state, sessionId, env, nowMs, force, atStop = false }) {
   const config = parseNudgeConfig(env);
   if (!canNudge(state, nowMs, config)) return { state, nudge: null };
 
@@ -260,7 +267,7 @@ async function evaluateNudge({ workspace, state, sessionId, env, nowMs, force })
   let next = syncKgBaseline({ ...state, lastMetricsMs: nowMs }, lastEvent, metrics, nowMs);
   if (next.filesBase == null) next = { ...next, filesBase: metrics.files, commitsBase: metrics.commits };
 
-  const decision = await decideNudge({ state: next, metrics, nowMs, config, env });
+  const decision = await decideNudge({ state: next, metrics, nowMs, config, env, atStop });
   if (!decision.due) {
     writeSessionState(sessionId, workspace.root, next, env);
     return { state: next, nudge: null };
@@ -309,7 +316,7 @@ async function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
     sessionId,
     env,
     nowMs,
-    force: signals.some((s) => s !== "commit"),
+    force: signals.includes("adr"),
   });
   if (nudge) sections.push(nudge);
 
@@ -324,7 +331,7 @@ async function handleStop({ cwd, payload, sessionId, harness, env }) {
   if (workspace.ignored || !workspace.kgDir) return null;
 
   let state = readSessionState(sessionId, workspace.root, env);
-  const { nudge } = await evaluateNudge({ workspace, state, sessionId, env, nowMs: Date.now(), force: true });
+  const { nudge } = await evaluateNudge({ workspace, state, sessionId, env, nowMs: Date.now(), force: true, atStop: true });
   if (nudge) return formatHookOutput({ event: "Stop", blockReason: nudge, harness });
 
   state = readSessionState(sessionId, workspace.root, env);

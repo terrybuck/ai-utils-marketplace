@@ -30,6 +30,7 @@ If the brief lacks a fact, send `BLOCKED` to the coach. Do not guess.
 1. **Prepare.** You work in a git worktree. Run `node <plugin>/scripts/gate.mjs prepare`.
    This restores locked dependencies. If a gate is unavailable, send `GATE_UNAVAILABLE` to
    the coach and continue.
+   When `kg_action_id` is set, run `node <plugin>/scripts/kg-bridge.mjs hydrate --action <kg_action_id>` first.
 2. **Test list.** Read the Slice brief. Start from its test list.
 3. **Red.** Write one failing test. Run it. Confirm it fails for the right reason.
 4. **Green.** Write the least code that passes the test. Run all tests.

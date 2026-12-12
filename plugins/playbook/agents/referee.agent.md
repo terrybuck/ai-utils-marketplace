@@ -36,6 +36,7 @@ You work in a new worktree and branch that start from the player branch.
 3. **Read the reports.** Read the result file and the reports. Run `node <plugin>/scripts/gate.mjs verdict`.
    Read the reason for each gate. The blocking items name the exact files, symbols, and lines.
    The player's reports from your kickoff prompt are extra evidence.
+   When `kg_action_id` is set, run `node <plugin>/scripts/kg-bridge.mjs sync-gates --action <kg_action_id>`.
 4. **Review the code.** Check the change against the ADR decisions and each acceptance criterion in the sub-issue.
    Look for wrong behavior, missing cases, weak tests, and gaps in the tests.
 5. **Manual test.** Run the program. Use Playwright for a web UI. Use an equivalent for other programs,

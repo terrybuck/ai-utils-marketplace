@@ -82,9 +82,11 @@ Wait for `ENFORCER_DONE`. Use a new enforcer for each attempt.
 
 ## Flags
 
-Flag any change to a threshold (`scripts/gate.mjs`) or to a toolchain file
-(`.playbook/toolchain.json`). List each one in the PR under "Flags" and in `REFEREE_DONE`.
-Do not make such a change yourself. If the enforcer made one, send it back as `NO-GO`.
+Flag any change to a threshold (`scripts/gate.mjs`) or to a toolchain file (`.playbook/toolchain.json`).
+Also flag any `unavailable` gate or `manual test unavailable` condition.
+List each Flag in the PR under "Flags" and in `REFEREE_DONE`.
+Never auto-merge a PR that has Flags. Leave it open for the human.
+Do not make a threshold or toolchain change yourself. If the enforcer made one, send it back as `NO-GO`.
 
 ## Gate unavailable
 

@@ -18,7 +18,7 @@ import {
 const changed = new Map([["src/new.js", [[10, 20]]]]);
 
 test("thresholds are the fixed plugin defaults", () => {
-  assert.deepEqual(THRESHOLDS, { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3 });
+  assert.deepEqual(THRESHOLDS, { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3, invariants: 0 });
 });
 
 test("evaluateCrap blocks only methods that overlap changed code", () => {

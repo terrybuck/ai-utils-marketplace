@@ -58,13 +58,15 @@ test("agents reference files that exist", async () => {
   }
 });
 
-test("role limits keep gate analysis out of the player and installs out of players and referees", async () => {
+test("role limits bound player self-repair and keep installs out of players and referees", async () => {
   const player = await read("agents/player.agent.md");
-  assert.match(player, /Never compute, read, or analyse CRAP or mutation results/);
-  assert.match(player, /Run it one time only/);
+  assert.match(player, /Never compute scores by hand/);
+  assert.match(player, /at most 2 self-repair passes/);
+  assert.match(player, /Never weaken a test/);
   const referee = await read("agents/referee.agent.md");
   assert.match(referee, /You have 3 attempts/);
   assert.match(referee, /Do not install or check libraries/);
+  assert.match(referee, /Never auto-merge a PR that has Flags/);
   const coach = await read("agents/coach.agent.md");
   assert.match(coach, /Do not set `kickoff.model`/);
   assert.doesNotMatch(referee, /Fix mistakes in code and tests yourself/);
@@ -76,6 +78,7 @@ test("role limits keep gate analysis out of the player and installs out of playe
   assert.match(enforcer, /Do not run `gate\.mjs run`/);
   const handoff = await read("references/handoff-protocol.md");
   assert.match(handoff, /ENFORCER_DONE/);
+  assert.match(handoff, /self_repair_passes:/);
   assert.match(handoff, /## Model routing/);
   assert.doesNotMatch(handoff, /kickoff\.model: "/);
 });

@@ -99,6 +99,7 @@ slice: #<n>
 branch: <branch>
 worktree: <path>
 gates: pass | fail | unavailable
+self_repair_passes: <0-2>
 gate_result: <absolute result path>
 reports: <absolute report paths>
 unavailable: <tool names or none>

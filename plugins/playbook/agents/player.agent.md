@@ -3,7 +3,7 @@ name: player
 model: claude-sonnet-5.5
 description: >
   Builds one vertical slice with classic TDD from its sub-issue. Runs the quality gates
-  once through scripts, then hands off to the referee. Never analyses gate reports.
+  through scripts and performs up to 2 local self-repair passes before handoff.
 ---
 
 # player - Slice Builder
@@ -37,18 +37,20 @@ If the brief lacks a fact, send `BLOCKED` to the coach. Do not guess.
 6. **Repeat.** Do steps 3 to 5 for one test at a time. Stop when every acceptance criterion has a test.
    Write your own tests. No tester agent and no human test gate exist.
 7. **Commit.** Commit all work to your branch. Use small commits.
-8. **Run the gates once.** Run `node <plugin>/scripts/gate.mjs run --base <base-branch>`.
-   Run it one time only. Do not run it again.
-9. **Hand off.** Send `PLAYER_DONE` to the coach. Hand off even if the gates fail.
+8. **Run the gates and self-repair.** Run `node <plugin>/scripts/gate.mjs run --base <base-branch>`.
+   If a gate fails, read the blocking items in `gate-result.json` and fix them.
+   Re-run tests, commit, and re-run the gates. You have at most 2 self-repair passes.
+9. **Hand off.** Send `PLAYER_DONE` to the coach. Hand off if gates pass or after 2 repair passes.
 
 ## Gate rules
 
-- Never compute, read, or analyse CRAP or mutation results yourself. This applies to coverage, issues, and duplication results too.
-- Only run the gate script. Report the status and the report paths from its output line.
+- Never compute scores by hand. Use the numbers that `gate.mjs` writes to `gate-result.json`.
+- Only run the gate script. Report the status, self-repair pass count, and report paths.
 - Never install or check libraries. If the script says a gate is `unavailable`,
   send `GATE_UNAVAILABLE` to the coach and continue.
+- Never weaken a test. Do not delete, skip, or loosen a test to pass a gate.
 - Do not change thresholds, the toolchain file, or the gate scripts.
-- Do not change code to chase a gate result. The referee judges it. The enforcer fixes it.
+- Stop self-repair after 2 passes. Let the referee judge and escalate any remaining failures.
 
 ## Done
 

@@ -1,10 +1,10 @@
 {
   "graph": "ai_utils",
-  "last_seq": 54,
-  "generated_at": "2026-12-12T21:46:31.412Z",
+  "last_seq": 104,
+  "generated_at": "2026-12-13T21:44:03.342Z",
   "counts": {
-    "nodes": 30,
-    "edges": 41
+    "nodes": 46,
+    "edges": 74
   },
   "nodes": [
     {
@@ -67,17 +67,19 @@
           "GitHub Actions workflow runs node --test \"tests/*.test.mjs\" across plugins on push and pull_request",
           "All checks pass on main"
         ],
+        "completed_at": "2026-12-13T17:56:28.415Z",
         "created_at": "2026-12-07T19:11:20.523Z",
         "created_by": "agent:antigravity",
         "description": "",
-        "evidence": "",
+        "evidence": "PR #1 (commit 835f291) added .github/workflows/gates.yml running npm test and quality gates on push/PR",
         "id": "act:ci-test-workflow",
         "kind": "slice",
         "origin": "agent",
         "priority": "p2",
-        "status": "open",
+        "status": "done",
+        "status_rationale": "Sync completed CI workflow from git history",
         "title": "Add GitHub Actions CI workflow to run plugin tests on push and PR",
-        "updated_at": "2026-12-07T19:11:20.523Z",
+        "updated_at": "2026-12-13T17:56:28.415Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:20.523Z"
       }
@@ -116,17 +118,19 @@
           "Root CONTEXT.md exists and defines all playbook domain terms expected by packaging.test.mjs",
           "node --test \"tests/*.test.mjs\" passes 71/71 in plugins/playbook"
         ],
+        "completed_at": "2026-12-13T17:56:27.931Z",
         "created_at": "2026-12-07T19:11:20.245Z",
         "created_by": "agent:antigravity",
         "description": "plugins/playbook/tests/packaging.test.mjs:118 fails with ENOENT because root CONTEXT.md (referenced by plugins/playbook/README.md) does not exist yet.",
-        "evidence": "",
+        "evidence": "PR #1 (commit 835f291) added root CONTEXT.md; npm test passes 96/96",
         "id": "act:fix-missing-context-md",
         "kind": "bug",
         "origin": "agent",
         "priority": "p1",
-        "status": "open",
+        "status": "done",
+        "status_rationale": "Sync completed fix from git history",
         "title": "Add missing root CONTEXT.md defining playbook terms",
-        "updated_at": "2026-12-07T19:11:20.245Z",
+        "updated_at": "2026-12-13T17:56:27.931Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:20.245Z"
       }
@@ -253,6 +257,178 @@
       }
     },
     {
+      "id": "act:pr-watch-and-retry-skill",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "skills/pr-watch-and-retry/SKILL.md defines adaptive watch/schedule workflow and hard 1-attempt fix cap",
+          "skills/pr-watch-and-retry/scripts/watch-pr.mjs computes p50/p75 build times from gh run list and watches PR checks + review labels",
+          "Unit tests pass and eslint reports 0 errors",
+          "Skill saved into Antigravity custom skills registry"
+        ],
+        "completed_at": "2026-12-13T21:44:01.235Z",
+        "created_at": "2026-12-13T21:44:01.235Z",
+        "created_by": "agent:antigravity",
+        "description": "Cross-harness skill under skills/pr-watch-and-retry/ that estimates p50/p75 GitHub Actions build duration via gh run list, chooses inline background watching (p75 <= 10m) vs one-off scheduled resume (p75 > 10m), separates infra flakes from code failures, checks review:changes-requested labels, and enforces a strict 1-attempt automated fix cap before escalating to human review.",
+        "evidence": "Created skills/pr-watch-and-retry/{SKILL.md,scripts/watch-pr.mjs,tests/watch-pr.test.mjs}; node --test 4/4 pass, eslint 0 errors, live --estimate returned p50=30s/p75=37s across 14 runs; saved via save_skill",
+        "id": "act:pr-watch-and-retry-skill",
+        "kind": "slice",
+        "origin": "user",
+        "priority": "p1",
+        "status": "done",
+        "title": "Add pr-watch-and-retry skill with adaptive build-time watching and 1-attempt fix cap",
+        "updated_at": "2026-12-13T21:44:01.235Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T21:44:01.235Z"
+      }
+    },
+    {
+      "id": "act:review-jev-triage-workflow",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-13T18:01:15.041Z",
+        "created_at": "2026-12-13T17:56:31.046Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "Added reusable .github/workflows/role-review-triage.yml (pull_request + workflow_call) running review-triage.mjs with deterministic fail-closed rules + Jev API + GitHub PR label plan",
+        "id": "act:review-jev-triage-workflow",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "status_rationale": "Completed reusable Jev triage workflow",
+        "title": "Add reusable role-review-triage.yml GitHub Actions workflow with Jev + deterministic fail-closed rules",
+        "updated_at": "2026-12-13T18:01:15.041Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:31.046Z"
+      }
+    },
+    {
+      "id": "act:review-persona-contract-hardening",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Keep 3-role cap (spec-reviewer, security-reviewer, test-reviewer) and fold untouched-areas / call-site / sibling / matching-config sweeping into spec-reviewer as an explicit step",
+          "Add 1-attempt auto-fix loop for unambiguous VERIFIED BLOCKING and MINOR findings, followed by deterministic gates and fresh targeted re-review; auto-pass (review:pass, no human review needed) if CLEAN, otherwise stop after 1 attempt and escalate to human review",
+          "Add explicit permission for every reviewer to return CLEAN when no real issues exist; deduplicate any remaining low-severity (MINOR/ADVISORY) findings in verifier.agent.md into a dedicated 'Flagged for Human Attention (Low Severity)' section",
+          "Enforce VERIFIED vs JUDGMENT tagging on every finding (only VERIFIED can be BLOCKING; JUDGMENT routes to human attention) and add diff-as-data prompt-injection guardrails in review-protocol.md",
+          "Configure spec-reviewer missing-intent handling to fail-closed: mark BLOCKING with 'intent: not stated' and create a KG Action task so an agent session can pick up and establish intent (never infer intent circularly from the diff)",
+          "Require entry-point -> sink reachability proof for BLOCKING security-reviewer findings, with an explicit fail-closed exception for hardcoded secrets, leaked tokens/credentials, and unsafe logging (always BLOCKING regardless of reachability)"
+        ],
+        "created_at": "2026-12-13T19:09:45.537Z",
+        "created_by": "agent:antigravity",
+        "description": "Update plugins/review role prompts (spec-reviewer, security-reviewer, test-reviewer, verifier.agent.md), review-protocol.md, and worker loop integration to enforce the 6 user-approved persona & auto-fix guardrails.",
+        "evidence": "",
+        "id": "act:review-persona-contract-hardening",
+        "kind": "slice",
+        "origin": "user",
+        "priority": "p1",
+        "status": "open",
+        "title": "Harden plugins/review persona prompts and 1-attempt auto-fix loop per grill-me contract",
+        "updated_at": "2026-12-13T19:09:45.537Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T19:09:45.537Z"
+      }
+    },
+    {
+      "id": "act:review-playbook-integration",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Wire automated worker loop (or kg-factory apps/runner) to poll plugins/review/scripts/review-watch.mjs --fail-if-pending and claim PRs with review:in-progress",
+          "Run only queued specialist role(s) (spec-reviewer, security-reviewer, test-reviewer) and filter through verifier.agent.md before posting one consolidated PR review",
+          "Track per-role filter_pass_rate and fix/outdated rate across first 10-20 PRs; tighten any role dropping below 70% precision",
+          "Align playbook referee.agent.md merge step so review:changes-requested feeds back into the review-feedback loop"
+        ],
+        "created_at": "2026-12-13T17:56:32.065Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "",
+        "id": "act:review-playbook-integration",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p2",
+        "status": "open",
+        "title": "Connect playbook referee and kg-factory runner to review-watch.mjs and calibrate precision metrics",
+        "updated_at": "2026-12-13T18:35:00.667Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:32.065Z"
+      }
+    },
+    {
+      "id": "act:review-plugin-scaffold",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-13T18:01:14.602Z",
+        "created_at": "2026-12-13T17:56:30.525Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "Scaffolded plugins/review (4 role agents, review-protocol.md, review-triage.mjs, review-watch.mjs, lib/{cli,jev,rules}.mjs, 4 test suites) and registered in marketplace.json; npm test 118/118, eslint 0 errors, coverage/issues/duplication/crap gates GO",
+        "id": "act:review-plugin-scaffold",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "status_rationale": "Completed review plugin scaffold",
+        "title": "Scaffold plugins/review with 3 specialist roles, verifier filter, and review-watch/triage scripts",
+        "updated_at": "2026-12-13T18:01:14.602Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:30.525Z"
+      }
+    },
+    {
+      "id": "act:review-repo-rollout",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Add ~12-line .github/workflows/role-review.yml caller workflow invoking terrybuck/ai-utils-marketplace/.github/workflows/role-review-triage.yml@main with TYPESAFE_API_KEY secret",
+          "Add .review/rules.json invariant overlays: locally_hosted_kg (127.0.0.1 Docker bindings, cypherRead read-only, events.jsonl/snapshot.json parity, human-gated ADRs), kg-factory (multi-tenant org/RBAC isolation, atomic lease safety, Redis Stream envelopes), ai_ide (CONTEXT.md vocabulary, claim_status default-to-proposed, read/write effect class boundaries), cli_hub & sf_cli (OAuth/token hygiene, strict JSON stdout contract, deterministic exit codes)",
+          "Keep advisory-first (non-blocking) mode for the first 10-20 PRs while calibrating filter pass rate and fix/outdated rate"
+        ],
+        "created_at": "2026-12-13T17:56:31.567Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "",
+        "id": "act:review-repo-rollout",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p2",
+        "status": "open",
+        "title": "Roll out role-review caller workflow and .review/rules.json overlays across target repos",
+        "updated_at": "2026-12-13T18:35:00.130Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:31.567Z"
+      }
+    },
+    {
+      "id": "act:review-route-mode-default",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Add mode ('route' | 'gate', default 'route') and nonCodePatterns (*.md, LICENSE, .gitignore) to scripts/lib/rules.mjs",
+          "In route mode, only provably non-executable diffs auto-pass as review:pass; all code PRs queue review:needed",
+          "Update scripts/lib/jev.mjs to classify each changed file into focus buckets (spec, security, test, low-risk) and emit a prioritized routing manifest for specialist reviewers",
+          "Keep mode='gate' available as explicit opt-in in .review/rules.json",
+          "Update review-triage.mjs, review-protocol.md, role-review-triage.yml summary, and unit tests; all playbook gates GO"
+        ],
+        "created_at": "2026-12-13T18:40:33.685Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "",
+        "id": "act:review-route-mode-default",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "open",
+        "title": "Switch plugins/review default to route mode (deterministic non-code pass + Jev per-file focus routing)",
+        "updated_at": "2026-12-13T18:40:33.685Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T18:40:33.685Z"
+      }
+    },
+    {
       "id": "act:skills-directory-layout",
       "label": "Action",
       "props": {
@@ -297,7 +473,7 @@
         "status": "done",
         "status_rationale": "All AI factory improvements complete",
         "title": "Workstream: AI Factory Architecture Improvements (Playbook + KG)",
-        "updated_at": "2026-12-12T20:35:53.357Z",
+        "updated_at": "2026-12-12T21:55:18.537Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-12T20:21:35.709Z"
       }
@@ -307,17 +483,19 @@
       "label": "Action",
       "props": {
         "acceptance_criteria": [],
+        "completed_at": "2026-12-13T17:56:28.937Z",
         "created_at": "2026-12-07T19:11:19.964Z",
         "created_by": "agent:antigravity",
         "description": "",
-        "evidence": "",
+        "evidence": "Both child slices (act:fix-missing-context-md, act:ci-test-workflow) completed in PR #1 (commit 835f291)",
         "id": "act:ws-marketplace-quality",
         "kind": "workstream",
         "origin": "agent",
         "priority": "p1",
-        "status": "open",
+        "status": "done",
+        "status_rationale": "Close completed workstream",
         "title": "Workstream: Marketplace Quality Gates & CI",
-        "updated_at": "2026-12-07T19:11:19.964Z",
+        "updated_at": "2026-12-13T17:56:28.937Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:19.964Z"
       }
@@ -341,6 +519,26 @@
         "updated_at": "2026-12-07T19:11:19.399Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:19.399Z"
+      }
+    },
+    {
+      "id": "act:ws-role-based-review",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "created_at": "2026-12-13T17:56:30.023Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "",
+        "id": "act:ws-role-based-review",
+        "kind": "workstream",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "open",
+        "title": "Workstream: Role-Based AI Code Review Plugin & Jev Triage Pipeline",
+        "updated_at": "2026-12-13T17:56:30.023Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:30.023Z"
       }
     },
     {
@@ -433,13 +631,61 @@
       "props": {
         "created_at": "2026-12-07T19:11:22.695Z",
         "created_by": "agent:antigravity",
-        "gate_status": "fail",
+        "gate_status": "pass",
         "id": "art:playbook-tests",
         "kind": "gate",
         "path": "plugins/playbook/tests",
         "status": "active",
         "summary": "",
-        "updated_at": "2026-12-07T19:11:22.695Z",
+        "updated_at": "2026-12-13T17:56:27.350Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:review-plugin",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-13T18:01:22.118Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "pass",
+        "id": "art:review-plugin",
+        "kind": "package",
+        "path": "plugins/review",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-13T18:01:23.233Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:role-review-triage-workflow",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-13T18:01:12.786Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:role-review-triage-workflow",
+        "kind": "file",
+        "path": ".github/workflows/role-review-triage.yml",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-13T18:01:12.786Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:skill-pr-watch-and-retry",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-13T21:44:01.789Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "pass",
+        "id": "art:skill-pr-watch-and-retry",
+        "kind": "package",
+        "path": "skills/pr-watch-and-retry",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-13T21:44:02.291Z",
         "updated_by": "agent:antigravity"
       }
     },
@@ -492,6 +738,23 @@
       }
     },
     {
+      "id": "dec:jev-attention-router-default",
+      "label": "Decision",
+      "props": {
+        "alternatives": [],
+        "created_at": "2026-12-13T18:40:32.627Z",
+        "created_by": "agent:antigravity",
+        "id": "dec:jev-attention-router-default",
+        "rationale": "Refines dec:role-based-ai-review to eliminate silent false-negative risk from fast-model skip gating (fnd:jev-skip-gate-security-blindspot). Default mode='route': (1) Deterministic-only auto-pass (review:pass) for provably non-executable diffs (*.md, LICENSE, .gitignore); (2) Any PR touching executable code always queues stronger-model review, and Jev classifies each changed file into focus buckets (spec, security, test, low-risk) to emit a prioritized routing manifest so specialist reviewers focus attention without lost-in-the-middle dilution while retaining full file-list visibility for cross-file smells; (3) Retain mode='gate' (Jev skip with confidence >= 0.80) only as an explicit opt-in in .review/rules.json for low-risk repos.",
+        "source_ref": "fnd:jev-skip-gate-security-blindspot, dec:role-based-ai-review",
+        "status": "proposed",
+        "title": "Default plugins/review to Jev Per-File Attention Routing (Route Mode) Instead of Skip Gating",
+        "updated_at": "2026-12-13T18:40:32.627Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T18:40:32.627Z"
+      }
+    },
+    {
       "id": "dec:kg-nudge-jev-metadata-only",
       "label": "Decision",
       "props": {
@@ -533,6 +796,23 @@
       }
     },
     {
+      "id": "dec:role-based-ai-review",
+      "label": "Decision",
+      "props": {
+        "alternatives": [],
+        "created_at": "2026-12-13T17:56:29.533Z",
+        "created_by": "agent:antigravity",
+        "id": "dec:role-based-ai-review",
+        "rationale": "Peer-reviewed and empirical code-review research (Zheng et al. EMNLP 2024; Tang et al. EMNLP 2024 CodeAgent; ByteDance BitsAI-CR 2025; Li et al. 2026; NUS c-CRAB 2026) shows that generic persona prompts do not improve accuracy and naive many-agent fan-out loses to scoped setups at 10-30x token cost, whereas rubric-scoped specialist lenses plus a dedicated precision verifier (QA-Checker/ReviewFilter) dramatically raise precision. Architecture: (1) Standalone plugins/review in ai-utils-marketplace decoupled from playbook create_session so both GitHub Actions and agent sessions share one source of truth; (2) Stage 0 deterministic gates (gate.mjs/gates.yml) run first so LLM reviewers never comment on lint/formatting/complexity; (3) Stage 1 reusable GitHub Actions triage workflow (role-review-triage.yml) combines deterministic fail-closed path/size escalation rules with Jev (api.typesafe.ai/v1/systemone) 3-role classification (spec_review, security_review, test_review; fail-closed below 0.80 skip confidence) so trivial diffs auto-pass as review:pass at zero heavy-model cost and GitHub Actions requires only TYPESAFE_API_KEY + GITHUB_TOKEN; (4) Stage 2 zero-model review-watch.mjs polls review:needed PRs for stronger-model worker sessions (or kg-factory runner) to claim via review:in-progress, run only queued specialist roles (spec-reviewer, security-reviewer, test-reviewer) against repo .review/rules.json overlays, filter through verifier.agent.md enforcing file:line + falsifiable failure mode for BLOCKING items, and post one consolidated PR review in advisory-first mode while tracking filter pass rate and fix/outdated rate.",
+        "source_ref": "EMNLP 2024 Zheng et al.; EMNLP 2024 CodeAgent (arXiv:2402.02172); BitsAI-CR (arXiv:2501.15134); Li et al. 2026 (arXiv:2611.23283); c-CRAB (arXiv:2603.23448)",
+        "status": "proposed",
+        "title": "Standalone Role-Based AI Review Plugin with Jev Tier-0 Triage and Verifier Filter",
+        "updated_at": "2026-12-13T17:56:29.533Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-13T17:56:29.533Z"
+      }
+    },
+    {
       "id": "dec:skill-registry-integration",
       "label": "Decision",
       "props": {
@@ -553,6 +833,24 @@
       }
     },
     {
+      "id": "fnd:jev-skip-gate-security-blindspot",
+      "label": "Finding",
+      "props": {
+        "blocking": false,
+        "created_at": "2026-12-13T18:40:31.993Z",
+        "created_by": "agent:antigravity",
+        "id": "fnd:jev-skip-gate-security-blindspot",
+        "kind": "risk",
+        "resolved": false,
+        "source_ref": "",
+        "status": "open",
+        "summary": "Giving a fast classifier (Jev) veto power to auto-skip frontier security review introduces silent false-negative risk on subtle code diffs: (1) indirect/cross-file vulnerabilities in helper files (e.g., utils/parse.ts) without security path keywords called hops away from HTTP/DB handlers; (2) business-logic and tenant-isolation bugs (e.g., dropped org_id filter or shared cache) touching no auth files. Mitigation: restrict auto-pass to deterministic non-executable diffs (*.md, LICENSE, .gitignore) and use Jev as a per-file attention/focus router (mode: 'route') on all code PRs rather than a skip gate.",
+        "title": "Fast-model skip gate can silently miss indirect or business-logic security bugs",
+        "updated_at": "2026-12-13T18:40:31.993Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
       "id": "fnd:missing-context-md-test-failure",
       "label": "Finding",
       "props": {
@@ -561,12 +859,51 @@
         "created_by": "agent:antigravity",
         "id": "fnd:missing-context-md-test-failure",
         "kind": "bug_root_cause",
-        "resolved": false,
+        "resolution": "Root CONTEXT.md added in PR #1 (commit 835f291); npm test passes 96/96.",
+        "resolved": true,
+        "resolved_at": "2026-12-13T17:56:26.795Z",
+        "resolved_by": "agent:antigravity",
         "source_ref": "plugins/playbook/tests/packaging.test.mjs:118",
-        "status": "open",
+        "status": "resolved",
         "summary": "Running `node --test \"tests/*.test.mjs\"` in plugins/playbook passes 70 of 71 tests. Test #34 (`CONTEXT.md defines the playbook terms` at packaging.test.mjs:118) fails with ENOENT because root CONTEXT.md (also referenced in plugins/playbook/README.md line 78) is not present in the repository.",
         "title": "packaging.test.mjs fails due to missing root CONTEXT.md (70/71 passing)",
-        "updated_at": "2026-12-07T19:11:23.835Z",
+        "updated_at": "2026-12-13T17:56:26.795Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "fnd:review-persona-grill-me-contract",
+      "label": "Finding",
+      "props": {
+        "blocking": false,
+        "created_at": "2026-12-13T19:09:47.331Z",
+        "created_by": "agent:antigravity",
+        "id": "fnd:review-persona-grill-me-contract",
+        "kind": "spike_result",
+        "resolved": false,
+        "source_ref": "user:grill-me-2026-12-13",
+        "status": "open",
+        "summary": "User-approved refinements to dec:role-based-ai-review and plugins/review: (1) Untouched-Areas Sweeping folded into spec-reviewer (keeps 3-role cap); (2) 1-attempt max auto-fix loop for unambiguous VERIFIED BLOCKING and MINOR findings -> deterministic gates + fresh targeted re-review -> auto-pass with no human review if CLEAN, else stop and escalate; (3) Explicit CLEAN permission for all reviewers; unresolved MINOR/ADVISORY findings deduplicated by verifier.agent.md into a dedicated 'Flagged for Human Attention (Low Severity)' section; (4) VERIFIED vs JUDGMENT tags (only VERIFIED can be BLOCKING) + strict diff-as-data prompt-injection guardrail in review-protocol.md; (5) Missing PR intent fails closed (BLOCKING + 'intent: not stated' + auto-create KG task for a session to establish intent); (6) security-reviewer requires entry-point -> sink reachability proof for BLOCKING findings, except secrets/token leaks/unsafe logging which are always BLOCKING.",
+        "title": "Finalized Code Review Persona & 1-Attempt Auto-Fix Contract (Grill-Me Decisions)",
+        "updated_at": "2026-12-13T19:09:47.331Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "fnd:role-based-review-literature-2026",
+      "label": "Finding",
+      "props": {
+        "blocking": false,
+        "created_at": "2026-12-13T18:35:09.973Z",
+        "created_by": "agent:antigravity",
+        "id": "fnd:role-based-review-literature-2026",
+        "kind": "spike_result",
+        "resolved": false,
+        "source_ref": "",
+        "status": "open",
+        "summary": "Key findings driving dec:role-based-ai-review: (1) Zheng et al. (Findings of EMNLP 2024, aclanthology.org/2024.findings-emnlp.888): across 4 LLM families and 2,410 questions, system-prompt personas yielded no net accuracy gain over no-persona baselines -> use scoped defect rubrics + tools + strict schemas, not job-title roleplay. (2) Li, Dam, & Ahmed (2026, arXiv:2611.23283): 18-agent Hydra-Reviewer (FSE 2026) lost to single-agent C-ChatGPT on Accuracy (48.6% vs 55.8%) and Validity (89.3% vs 94.7%) while using 47,222 vs 1,610 tokens (~29x cost); SA-ReAct beat MA-ReAct on Validity (97.8% vs 79.6%) at ~10x fewer tokens -> keep deterministic checks in scripts and cap LLM roles to 2-3 orthogonal lenses. (3) Tang et al. (EMNLP 2024, CodeAgent, arXiv:2402.02172): across 3,545 commits / 9 languages, adding supervisory QA-Checker raised confirmed vulnerability precision from 73.2% to 93.0% (vs 51.4% GPT-4). (4) ByteDance BitsAI-CR (2025, arXiv:2501.15134): 12,000+ WAU, RuleChecker -> ReviewFilter -> Aggregation + Outdated Rate flywheel achieved 75.0% production precision. (5) Atlassian RovoDev (ICSE SEIP 2026, arXiv:2601.01129): precision and actionability govern adoption over comment volume. (6) NUS/SonarSource c-CRAB (2026, arXiv:2603.23448): union of 4 top review agents caught 41.5% of human test-oracle issues yet 78-94% of AI comments were independently rated useful -> require exact file:line + falsifiable failure_scenario for every BLOCKING finding.",
+        "title": "Literature Review: Peer-Reviewed & Empirical Multi-Agent / Role-Based AI Code Review (2024-2026)",
+        "updated_at": "2026-12-13T18:35:09.973Z",
         "updated_by": "agent:antigravity"
       }
     },
@@ -908,6 +1245,277 @@
       }
     },
     {
+      "src": "act:pr-watch-and-retry-skill",
+      "type": "GOVERNED_BY",
+      "dst": "dec:role-based-ai-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T21:44:03.247Z",
+        "updated_at": "2026-12-13T21:44:03.247Z"
+      }
+    },
+    {
+      "src": "act:pr-watch-and-retry-skill",
+      "type": "PART_OF",
+      "dst": "act:ws-skills-collection",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T21:44:01.235Z"
+      }
+    },
+    {
+      "src": "act:pr-watch-and-retry-skill",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T21:44:01.235Z"
+      }
+    },
+    {
+      "src": "act:pr-watch-and-retry-skill",
+      "type": "TOUCHES",
+      "dst": "art:skill-pr-watch-and-retry",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T21:44:02.792Z",
+        "updated_at": "2026-12-13T21:44:02.792Z"
+      }
+    },
+    {
+      "src": "act:review-jev-triage-workflow",
+      "type": "DEPENDS_ON",
+      "dst": "act:review-plugin-scaffold",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:36.030Z",
+        "updated_at": "2026-12-13T17:56:36.030Z"
+      }
+    },
+    {
+      "src": "act:review-jev-triage-workflow",
+      "type": "IMPLEMENTS",
+      "dst": "dec:role-based-ai-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:35.444Z",
+        "updated_at": "2026-12-13T17:56:35.444Z"
+      }
+    },
+    {
+      "src": "act:review-jev-triage-workflow",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:33.047Z",
+        "updated_at": "2026-12-13T17:56:33.047Z"
+      }
+    },
+    {
+      "src": "act:review-jev-triage-workflow",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:31.046Z"
+      }
+    },
+    {
+      "src": "act:review-jev-triage-workflow",
+      "type": "TOUCHES",
+      "dst": "art:role-review-triage-workflow",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:01:13.685Z",
+        "updated_at": "2026-12-13T18:01:13.685Z"
+      }
+    },
+    {
+      "src": "act:review-persona-contract-hardening",
+      "type": "GOVERNED_BY",
+      "dst": "dec:role-based-ai-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T19:09:46.175Z",
+        "updated_at": "2026-12-13T19:09:46.175Z"
+      }
+    },
+    {
+      "src": "act:review-persona-contract-hardening",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T19:09:45.537Z"
+      }
+    },
+    {
+      "src": "act:review-persona-contract-hardening",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T19:09:45.537Z"
+      }
+    },
+    {
+      "src": "act:review-persona-contract-hardening",
+      "type": "TOUCHES",
+      "dst": "art:review-plugin",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T19:09:46.809Z",
+        "updated_at": "2026-12-13T19:09:46.809Z"
+      }
+    },
+    {
+      "src": "act:review-playbook-integration",
+      "type": "DEPENDS_ON",
+      "dst": "act:review-plugin-scaffold",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:37.035Z",
+        "updated_at": "2026-12-13T17:56:37.035Z"
+      }
+    },
+    {
+      "src": "act:review-playbook-integration",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:34.010Z",
+        "updated_at": "2026-12-13T17:56:34.010Z"
+      }
+    },
+    {
+      "src": "act:review-playbook-integration",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:32.065Z"
+      }
+    },
+    {
+      "src": "act:review-plugin-scaffold",
+      "type": "IMPLEMENTS",
+      "dst": "dec:role-based-ai-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:34.957Z",
+        "updated_at": "2026-12-13T17:56:34.957Z"
+      }
+    },
+    {
+      "src": "act:review-plugin-scaffold",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:32.568Z",
+        "updated_at": "2026-12-13T17:56:32.568Z"
+      }
+    },
+    {
+      "src": "act:review-plugin-scaffold",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:30.525Z"
+      }
+    },
+    {
+      "src": "act:review-plugin-scaffold",
+      "type": "TOUCHES",
+      "dst": "art:review-plugin",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:01:22.688Z",
+        "updated_at": "2026-12-13T18:01:22.688Z"
+      }
+    },
+    {
+      "src": "act:review-repo-rollout",
+      "type": "DEPENDS_ON",
+      "dst": "act:review-jev-triage-workflow",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:36.550Z",
+        "updated_at": "2026-12-13T17:56:36.550Z"
+      }
+    },
+    {
+      "src": "act:review-repo-rollout",
+      "type": "DEPENDS_ON",
+      "dst": "act:review-route-mode-default",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:36.686Z",
+        "updated_at": "2026-12-13T18:40:36.686Z"
+      }
+    },
+    {
+      "src": "act:review-repo-rollout",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:33.535Z",
+        "updated_at": "2026-12-13T17:56:33.535Z"
+      }
+    },
+    {
+      "src": "act:review-repo-rollout",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:31.567Z"
+      }
+    },
+    {
+      "src": "act:review-route-mode-default",
+      "type": "DEPENDS_ON",
+      "dst": "act:review-plugin-scaffold",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:35.992Z",
+        "updated_at": "2026-12-13T18:40:35.992Z"
+      }
+    },
+    {
+      "src": "act:review-route-mode-default",
+      "type": "IMPLEMENTS",
+      "dst": "dec:jev-attention-router-default",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:35.406Z",
+        "updated_at": "2026-12-13T18:40:35.406Z"
+      }
+    },
+    {
+      "src": "act:review-route-mode-default",
+      "type": "PART_OF",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:34.650Z",
+        "updated_at": "2026-12-13T18:40:34.650Z"
+      }
+    },
+    {
+      "src": "act:review-route-mode-default",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:33.685Z"
+      }
+    },
+    {
       "src": "act:skills-directory-layout",
       "type": "PART_OF",
       "dst": "act:ws-skills-collection",
@@ -963,6 +1571,25 @@
       }
     },
     {
+      "src": "act:ws-role-based-review",
+      "type": "GOVERNED_BY",
+      "dst": "dec:role-based-ai-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:34.494Z",
+        "updated_at": "2026-12-13T17:56:34.494Z"
+      }
+    },
+    {
+      "src": "act:ws-role-based-review",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T17:56:30.023Z"
+      }
+    },
+    {
       "src": "act:ws-skills-collection",
       "type": "GOVERNED_BY",
       "dst": "con:cross-harness-source-of-truth",
@@ -992,12 +1619,39 @@
       }
     },
     {
+      "src": "fnd:jev-skip-gate-security-blindspot",
+      "type": "DISCOVERED_IN",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:40:31.993Z"
+      }
+    },
+    {
       "src": "fnd:missing-context-md-test-failure",
       "type": "DISCOVERED_IN",
       "dst": "art:playbook-tests",
       "props": {
         "actor": "agent:antigravity",
         "created_at": "2026-12-07T19:11:23.835Z"
+      }
+    },
+    {
+      "src": "fnd:review-persona-grill-me-contract",
+      "type": "DISCOVERED_IN",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T19:09:47.331Z"
+      }
+    },
+    {
+      "src": "fnd:role-based-review-literature-2026",
+      "type": "DISCOVERED_IN",
+      "dst": "act:ws-role-based-review",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-13T18:35:09.973Z"
       }
     },
     {

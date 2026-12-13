@@ -111,7 +111,7 @@ test("fetchEstimate returns computed plan or falls back cleanly on error", () =>
 
 test("watchPr polls until checks settle, handles empty register deadline, and times out", async () => {
   let clock = 0;
-  let calls = 0;
+  let runCalls = 0;
   const plan = { timeoutSeconds: 100, pollIntervalSeconds: 20 };
 
   const settled = await watchPr(
@@ -120,20 +120,17 @@ test("watchPr polls until checks settle, handles empty register deadline, and ti
     {
       now: () => clock,
       sleep: async (ms) => { clock += ms; },
-      runGh: () => {
-        calls += 1;
-        return {
-          headRefOid: "sha1",
-          labels: [],
-          statusCheckRollup: calls === 1
-            ? [{ name: "gates", status: "IN_PROGRESS", conclusion: "" }]
-            : [{ name: "gates", status: "COMPLETED", conclusion: "SUCCESS" }],
-        };
+      runGh: (args) => {
+        if (args[0] === "pr") return { headRefOid: "sha1", labels: [] };
+        runCalls += 1;
+        return runCalls === 1
+          ? [{ workflowName: "Quality Gates", status: "in_progress", conclusion: "", url: "https://example/1" }]
+          : [{ workflowName: "Quality Gates", status: "completed", conclusion: "success", url: "https://example/1" }];
       },
     }
   );
   assert.equal(settled.status, "pass");
-  assert.equal(calls, 2);
+  assert.equal(runCalls, 2);
 
   clock = 0;
   const noChecks = await watchPr(
@@ -142,7 +139,7 @@ test("watchPr polls until checks settle, handles empty register deadline, and ti
     {
       now: () => clock,
       sleep: async (ms) => { clock += ms; },
-      runGh: () => ({ headRefOid: "sha1", labels: [], statusCheckRollup: [] }),
+      runGh: (args) => (args[0] === "pr" ? { headRefOid: "sha1", labels: [] } : []),
     }
   );
   assert.equal(noChecks.status, "pass");
@@ -155,11 +152,10 @@ test("watchPr polls until checks settle, handles empty register deadline, and ti
     {
       now: () => clock,
       sleep: async (ms) => { clock += ms; },
-      runGh: () => ({
-        headRefOid: "sha2",
-        labels: [],
-        statusCheckRollup: [{ name: "gates", status: "IN_PROGRESS", conclusion: "" }],
-      }),
+      runGh: (args) =>
+        args[0] === "pr"
+          ? { headRefOid: "sha2", labels: [] }
+          : [{ workflowName: "Quality Gates", status: "in_progress", conclusion: "", url: "https://example/2" }],
     }
   );
   assert.equal(timedOut.status, "timeout");

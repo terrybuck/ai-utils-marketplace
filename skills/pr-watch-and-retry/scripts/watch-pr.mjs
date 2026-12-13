@@ -153,20 +153,31 @@ export async function watchPr(opts, plan, deps = {}) {
   const registerDeadline = startedAt + opts.maxRegisterWait * 1000;
 
   while (now() < deadline) {
-    const args = ["pr", "view", opts.pr, "--json", "statusCheckRollup,labels,headRefOid"];
-    if (opts.repo) args.push("--repo", opts.repo);
-    const pr = runGh(args);
-    const shaMatches = !opts.headSha || pr.headRefOid === opts.headSha;
-    const summary = classifyChecks(pr.statusCheckRollup, pr.labels);
+    const prArgs = ["pr", "view", opts.pr, "--json", "labels,headRefOid"];
+    if (opts.repo) prArgs.push("--repo", opts.repo);
+    const pr = runGh(prArgs);
+    const commitSha = pr.headRefOid || opts.headSha;
+    const shaMatches = !opts.headSha || commitSha === opts.headSha;
+
+    const runArgs = ["run", "list", "--commit", commitSha, "--json", "name,status,conclusion,url,workflowName"];
+    if (opts.repo) runArgs.push("--repo", opts.repo);
+    const runs = commitSha ? runGh(runArgs) || [] : [];
+    const rollup = runs.map((r) => ({
+      name: r.workflowName || r.name,
+      status: r.status,
+      conclusion: r.conclusion,
+      detailsUrl: r.url,
+    }));
+    const summary = classifyChecks(rollup, pr.labels);
 
     if (shaMatches && summary.settled) {
-      return { ...summary, pr: opts.pr, headRefOid: pr.headRefOid, plan };
+      return { ...summary, pr: opts.pr, headRefOid: commitSha, plan };
     }
-    if (shaMatches && (pr.statusCheckRollup || []).length === 0 && now() >= registerDeadline) {
-      return { ...summary, settled: true, status: "pass", note: "No checks registered before register deadline", pr: opts.pr, headRefOid: pr.headRefOid, plan };
+    if (shaMatches && rollup.length === 0 && now() >= registerDeadline) {
+      return { ...summary, settled: true, status: "pass", note: "No checks registered before register deadline", pr: opts.pr, headRefOid: commitSha, plan };
     }
 
-    const waitSeconds = (pr.statusCheckRollup || []).length === 0 ? Math.min(10, plan.pollIntervalSeconds) : plan.pollIntervalSeconds;
+    const waitSeconds = rollup.length === 0 ? Math.min(10, plan.pollIntervalSeconds) : plan.pollIntervalSeconds;
     await sleep(waitSeconds * 1000);
   }
 

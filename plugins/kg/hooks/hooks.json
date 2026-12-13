@@ -12,9 +12,20 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/kg-hook.mjs\" --event UserPromptSubmit",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Skill|Write|Edit|MultiEdit",
         "hooks": [
           {
             "type": "command",

@@ -247,3 +247,114 @@ test("Supports Copilot CLI camelCase payloads", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function setupNudgeRepo(prefix) {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  git(["init", "-q"], dir);
+  mkdirSync(join(dir, ".kg"), { recursive: true });
+  writeFileSync(join(dir, ".kg", "config.json"), JSON.stringify({ graph: "nudge_proj" }));
+  writeFileSync(join(dir, ".kg", "events.jsonl"), '{"seq":1,"ts":"2026-06-01T00:00:00Z"}\n');
+  writeFileSync(join(dir, "app.js"), "console.log(1);\n");
+  git(["add", "."], dir);
+  git(["commit", "-q", "-m", "initial"], dir);
+  return dir;
+}
+
+test("Grilling skill waits for Stop, then blocks once and survives a resume", () => {
+  const dir = setupNudgeRepo("kg-hook-grill-");
+  const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
+  try {
+    runHook("SessionStart", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env });
+    const post = runHook(
+      "PostToolUse",
+      { session_id: "sess-grill", cwd: dir, tool_name: "Skill", tool_input: { skill: "grilling" } },
+      { cwd: dir, env },
+    );
+    assert.equal(post, null);
+
+    const stop = runHook("Stop", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env });
+    assert.equal(stop.decision, "block");
+    assert.match(stop.reason, /KG update needed.*grilling/);
+
+    // Resume keeps the cooldown, and the nudge cleared the signal.
+    runHook("SessionStart", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env });
+    assert.equal(runHook("Stop", { session_id: "sess-grill", cwd: dir }, { cwd: dir, env }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("ADR file write nudges in PostToolUse", () => {
+  const dir = setupNudgeRepo("kg-hook-adr-");
+  const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
+  try {
+    runHook("SessionStart", { session_id: "sess-adr", cwd: dir }, { cwd: dir, env });
+    const post = runHook(
+      "PostToolUse",
+      { session_id: "sess-adr", cwd: dir, tool_name: "Write", tool_input: { file_path: "docs/adr/0001-x.md" } },
+      { cwd: dir, env },
+    );
+    assert.match(post.hookSpecificOutput.additionalContext, /KG update needed.*ADR/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Direction prompt alone does not block without Jev", () => {
+  const dir = setupNudgeRepo("kg-hook-dir-");
+  const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };
+  try {
+    runHook("SessionStart", { session_id: "sess-dir", cwd: dir }, { cwd: dir, env });
+    runHook(
+      "UserPromptSubmit",
+      { session_id: "sess-dir", cwd: dir, prompt: "Let's pivot and scrap that plan" },
+      { cwd: dir, env },
+    );
+    const stop = runHook("Stop", { session_id: "sess-dir", cwd: dir }, { cwd: dir, env });
+    assert.equal(stop?.decision, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Jev score gates weak triggers and receives metadata only", async () => {
+  const dir = setupNudgeRepo("kg-hook-jev-");
+  let score = 0.1;
+  let received = null;
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => { body += d; });
+    req.on("end", () => {
+      received = { auth: req.headers.authorization, body };
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ answers: { needs_entry: { noul: score }, entry_kind: { choice: "finding" } } }));
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const env = {
+    KG_URL: "http://127.0.0.1:1",
+    CLAUDE_PLUGIN_DATA: `${dir}-data`,
+    TYPESAFE_API_KEY: "test-key",
+    KG_JEV_URL: `http://127.0.0.1:${server.address().port}/v1/systemone`,
+    KG_NUDGE_FILES: "1",
+  };
+  try {
+    await runHookAsync("SessionStart", { session_id: "sess-jev", cwd: dir }, { cwd: dir, env });
+    writeFileSync(join(dir, "secret-name.js"), "x\n");
+    writeFileSync(join(dir, "app.js"), "console.log(3);\n");
+
+    const low = await runHookAsync("Stop", { session_id: "sess-jev", cwd: dir }, { cwd: dir, env });
+    assert.equal(low?.decision, undefined);
+    assert.equal(received.auth, "Bearer test-key");
+    assert.ok(!received.body.includes("secret-name"));
+    assert.ok(!received.body.includes("app.js"));
+
+    score = 0.9;
+    const high = await runHookAsync("Stop", { session_id: "sess-jev", cwd: dir }, { cwd: dir, env });
+    assert.equal(high.decision, "block");
+    assert.match(high.reason, /kg finding/);
+  } finally {
+    await new Promise((r) => server.close(r));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

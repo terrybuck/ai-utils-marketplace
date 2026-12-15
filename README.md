@@ -6,6 +6,7 @@ A collection of AI plugins.
 |--------|-------------|
 | playbook | ADR-driven vertical slices with five agents: gm records ADRs, coach plans, player builds with TDD, referee verifies with quality gates, enforcer fixes failures. Each agent pins its model: `claude-opus-5.5` for gm, referee, and enforcer; `claude-sonnet-5.5` for coach and player. |
 | kg | Automatic Knowledge Graph hooks and bundled skills (`knowledge-graph-cli`, `kg-ingest`) for local and remote sessions: auto-pulls `kg brief` (with offline `.kg/snapshot.json` fallback), detects missing/empty graphs and git drift to nudge ingestion, and softly reminds agents to record updates. |
+| code-quality | Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target via `PreToolUse` nudge) and self-documenting code with minimal comments. |
 
 ## Install
 

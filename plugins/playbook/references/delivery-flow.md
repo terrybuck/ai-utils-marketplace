@@ -28,14 +28,15 @@
 
 ## Referee budget
 
-The referee runs the gates on its own branch and issues a verdict: GO or NO-GO.
+The referee runs the gates on its own branch, delegates code and test reviews in parallel,
+and issues a verdict: GO or NO-GO.
 On NO-GO, the referee starts an enforcer. The enforcer fixes the failing items.
 The referee does not fix code.
 
 Before the verdict, the referee runs the program and tests each acceptance criterion by hand
 (Playwright for a web UI, or an equivalent). A failed manual test is NO-GO.
 
-The referee has 3 attempts. An attempt is one enforcer pass, one gate run, and one manual test.
+The referee has 3 attempts. An attempt is one enforcer pass, one gate run, re-review, and one manual test.
 The first gate run on the referee branch is free. It does not use an attempt.
 When the verdict is still NO-GO after attempt 3, the referee sends `ESCALATION`.
 The coach tells the human. Each attempt uses a fresh enforcer session.
@@ -62,7 +63,7 @@ The referee opens one PR for each slice. The PR body is the full referee report.
 - Starts with the verdict: `Verdict: GO`.
 - Gives one reason for each gate.
 - Holds the full output of `gate.mjs verdict` and `gate.mjs summary`.
-- Holds the code review findings against the ADR and against each acceptance criterion.
+- Holds the code review and test review findings against the ADR and each acceptance criterion.
 - Holds the manual test evidence: steps, results, and screenshots or output.
 - Names every unavailable gate as `gate unavailable: <name>`.
 - Says `manual test unavailable: <reason>` when the program cannot be run.

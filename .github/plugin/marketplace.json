@@ -19,6 +19,8 @@
         "./agents/coach.agent.md",
         "./agents/player.agent.md",
         "./agents/referee.agent.md",
+        "./agents/code-reviewer.agent.md",
+        "./agents/test-reviewer.agent.md",
         "./agents/enforcer.agent.md"
       ]
     },

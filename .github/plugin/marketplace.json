@@ -44,6 +44,16 @@
         "./agents/test-reviewer.agent.md",
         "./agents/verifier.agent.md"
       ]
+    },
+    {
+      "name": "code-quality",
+      "source": "code-quality",
+      "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target) and self-documenting code with minimal comments.",
+      "version": "0.1.0",
+      "hooks": "./hooks/hooks.json",
+      "skills": [
+        "./skills/code-quality"
+      ]
     }
   ]
 }

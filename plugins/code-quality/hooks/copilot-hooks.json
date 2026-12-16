@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/quality-hook.mjs\" --event SessionStart",
+        "powershell": "node \"$env:PLUGIN_ROOT/scripts/quality-hook.mjs\" --event SessionStart",
+        "timeoutSec": 5
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node \"${PLUGIN_ROOT}/scripts/quality-hook.mjs\" --event PreToolUse",
+        "powershell": "node \"$env:PLUGIN_ROOT/scripts/quality-hook.mjs\" --event PreToolUse",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

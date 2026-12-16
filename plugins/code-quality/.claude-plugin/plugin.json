@@ -1,0 +1,21 @@
+{
+  "name": "code-quality",
+  "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target) and self-documenting code with minimal comments.",
+  "version": "0.1.0",
+  "author": {
+    "name": "terry.buck"
+  },
+  "license": "MIT",
+  "keywords": [
+    "code-quality",
+    "hooks",
+    "skills",
+    "small-prs",
+    "stacked-prs",
+    "clean-code"
+  ],
+  "hooks": "./hooks/hooks.json",
+  "skills": [
+    "./skills/code-quality"
+  ]
+}

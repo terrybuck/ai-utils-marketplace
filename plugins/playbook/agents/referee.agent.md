@@ -49,36 +49,38 @@ You work in a new worktree and branch that start from the player branch.
    - `GO` in all other cases. An `UNVERIFIED` gate does not block.
    Write one reason for each gate.
 7. **Fix through the enforcer.** On `NO-GO`, start an enforcer. Follow "Enforcer" below.
-   After the enforcer is done, merge its branch into yours with `git merge --ff-only <enforcer-branch>`.
-   Run the gates again (step 2). Re-run whichever reviewer covers the changed files (step 4).
+   Merge its branch with `git merge --ff-only <enforcer-branch>`.
+   Run the gates again (step 2). Re-run reviewers for changed files and any prior open findings (step 4).
    Do the manual test again (step 5). Issue the verdict again.
 8. **Budget.** You have 3 attempts. An attempt is one enforcer pass, one gate run, re-review, and one manual test.
    If the verdict is still `NO-GO` after attempt 3, do step 9. Then send `ESCALATION` to the coach. Stop.
 9. **File old-code issues.** Run `node <plugin>/scripts/legacy-issues.mjs --slice "#<n>"` after
    the final gate run. A script files the issues. Do not file them by hand.
 10. **Open the PR.** One PR for the slice, linked to the sub-issue. Follow the PR rules in
-   `delivery-flow.md`. Start the body with `Verdict: GO`. The body is the full referee report.
-   Put these in the body: one reason for each gate, the full output of
-   `node <plugin>/scripts/gate.mjs verdict` and `node <plugin>/scripts/gate.mjs summary`,
-   the code review and test review findings, the manual test evidence
-   (steps, results, screenshots or output), the enforcer passes used,
-   the Flags, each unavailable gate, and the old-code issues filed.
-11. **Watch CI and role review.** After opening the PR, run `watch-pr.mjs --pr <pr>` (zero-token watch)
-    to wait for GitHub Actions gates and `plugins/review` labels (`review:pass` or `review:changes-requested`).
+    `delivery-flow.md`. Start the body with `Verdict: GO`. The body is the full referee report.
+    Put these in the body: one reason for each gate, the full output of
+    `node <plugin>/scripts/gate.mjs verdict` and `node <plugin>/scripts/gate.mjs summary`,
+    the code review and test review findings, the manual test evidence
+    (steps, results, screenshots or output), the enforcer passes used,
+    the Flags, each unavailable gate, and the old-code issues filed.
+11. **Watch CI and role review.** Run the `pr-watch-and-retry` watcher (`skills/pr-watch-and-retry/scripts/watch-pr.mjs --pr <pr>`).
+    Check CI status and `review:changes-requested` labels.
     - On infra flake (`exit 2`), run `gh run rerun <run-id> --failed` once. Do not edit code.
-    - On a concrete gate failure or `review:changes-requested` with `retry_attempted: false`, start **at most 1**
-      enforcer pass, re-run local gates, push, add `retry:attempted`, and re-watch once.
-    - If checks or `review:changes-requested` fail again after 1 retry, stop and leave the PR open for the human.
-12. **Merge on GO.** Merge with `gh pr merge <pr> --merge` only when the verdict is `GO`, CI checks pass,
-    `review:changes-requested` is absent, and the PR has no Flags. Do not use `--delete-branch`: dependent
-    slices use this branch as their base. Check that the PR state is `MERGED`. When there are Flags or
-    unresolved review changes, leave the PR open for the human. The merge closes the sub-issue.
+    - On CI failure or `review:changes-requested` with `retry_attempted: false`, run at most 1 enforcer pass.
+    - Merge the enforcer branch with `git merge --ff-only`, verify local gates, push, add `retry:attempted`, and re-watch once.
+    - If CI, timeout, or `review:changes-requested` fails after 1 retry, stop and leave the PR open.
+12. **Merge on GO.** Merge with `gh pr merge <pr> --merge` when verdict is `GO`, CI passes, `review:changes-requested` is absent, and Flags is empty.
+    Do not use `--delete-branch`: dependent slices use this branch as their base.
+    Check that the PR state is `MERGED`. Leave the PR open when Flags or review changes remain.
+    The merge closes the sub-issue.
 13. **Hand off.** Send `REFEREE_DONE` to the coach before you go idle. Include `verdict: GO` and
     `merged: yes` or `merged: no (<reason>)`.
 
 ## Reviewers
 
 Create `code-reviewer` and `test-reviewer` with `create_session` in parallel.
+Set `kickoff.agent` to `"code-reviewer"` or `"test-reviewer"`.
+Run both read-only in the referee worktree on `<referee-branch>`.
 Set `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
 Do not set `kickoff.model`. The harness or external routing selects the model for each role.
 Use the reviewer kickoff fields in `handoff-protocol.md`.

@@ -3,10 +3,13 @@
 // Keeps Artifact nodes and gate statuses synced without LLM spend, and optionally
 // queries the Jev sidecar to flag stale Decisions, Constraints, or Findings.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
+import { isAllowedProtocol } from "./lib/env.mjs";
+
 function defaultRun(bin, args, cwd) {
-  const res = spawnSync(bin, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+  const res = spawnSync(bin, args, { cwd, encoding: "utf8", shell: false });
   return { status: res.status ?? 1, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
 }
 
@@ -16,8 +19,9 @@ export function artifactIdForPath(filePath) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 48);
-  return `art:${slug || "file"}`;
+    .slice(0, 40);
+  const hash = createHash("sha256").update(filePath.replaceAll("\\", "/")).digest("hex").slice(0, 8);
+  return `art:${slug || "file"}-${hash}`;
 }
 
 export function extractChangedFiles({ base = "HEAD~1", head = "HEAD", cwd = process.cwd(), run = defaultRun }) {
@@ -77,11 +81,14 @@ export function syncArtifactsDeterministic({
 export async function triageDiffWithJev({
   files,
   graph,
-  jevUrl = process.env.KG_JEV_URL || "http://127.0.0.1:8788",
+  jevUrl = process.env.KG_JEV_SIDECAR_URL || "http://127.0.0.1:8788",
   fetchFn = globalThis.fetch,
 }) {
   if (!files || files.length === 0) {
     return { mode: "skipped", impacted_node_ids: [], confidence: "high" };
+  }
+  if (!isAllowedProtocol(jevUrl)) {
+    return { mode: "deterministic_fallback", impacted_node_ids: [], reason: "disallowed sidecar URL" };
   }
   const url = `${jevUrl.replace(/\/$/, "")}/retrieve`;
   try {
@@ -93,6 +100,7 @@ export async function triageDiffWithJev({
         query: `Decisions, constraints, or findings potentially impacted by changes to: ${files.slice(0, 20).join(", ")}`,
         max_nodes: 10,
       }),
+      redirect: "manual",
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) {

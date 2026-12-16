@@ -50,6 +50,7 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 | `KG_JEV` | Set `0` to disable Jev calls | enabled |
 | `KG_JEV_THRESHOLD` | Minimum Jev score (0 to 1) for a nudge | `0.5` |
 | `KG_JEV_URL` | Jev endpoint URL | `https://api.typesafe.ai/v1/systemone` |
+| `KG_JEV_SIDECAR_URL` | Librarian diff-triage sidecar URL (https or local http) | `http://127.0.0.1:8788` |
 | `KG_URL` | Explicit KG server URL | Auto (`127.0.0.1:8787` local, or `KG_REMOTE_URL` when `KG_TOKEN` is set) |
 | `KG_REMOTE_URL` | Remote KG fallback URL when `KG_TOKEN` is set | `https://kg.cognitions.net` |
 | `KG_TOKEN` | Bearer token for remote KG server | — |

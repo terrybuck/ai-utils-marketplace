@@ -1,11 +1,28 @@
 #!/usr/bin/env node
 // Optional bridge between playbook slices and locally_hosted_kg (kg CLI).
 // Degrades gracefully when kg is absent or offline so delivery never stalls.
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { parseArgs, primaryRoot, readJson, repoRoot, runCommand } from "./common.mjs";
+import { parseArgs, primaryRoot, readJson, repoRoot } from "./common.mjs";
 import { resultPathFor, verdictFor } from "./gate.mjs";
+
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/;
+
+// Runs kg with an argument array and no shell, so inputs cannot inject commands.
+export function runKg(args, { cwd } = {}) {
+  const res = spawnSync("kg", args, { cwd, encoding: "utf8", shell: false, maxBuffer: 64 * 1024 * 1024 });
+  return { status: res.status ?? 1, stdout: res.stdout ?? "", stderr: res.stderr ?? (res.error ? String(res.error) : "") };
+}
+
+function badId(...ids) {
+  return ids.some((id) => id !== undefined && !SAFE_ID.test(id));
+}
+
+function isOffline(out) {
+  return out.status === 3 || /not recognized|not found|ENOENT/i.test(out.stderr ?? "");
+}
 
 function parseJsonSafe(text) {
   try {
@@ -15,22 +32,20 @@ function parseJsonSafe(text) {
   }
 }
 
-export function hydrateContext({ actionId, query, cwd = process.cwd(), run = runCommand }) {
+export function hydrateContext({ actionId, query, cwd = process.cwd(), run = runKg }) {
   if (!actionId && !query) return { ok: false, offline: false, reason: "actionId or query required" };
-  const contextOut = actionId
-    ? run(`kg context ${actionId}`, { cwd })
-    : { status: 0, stdout: "", stderr: "" };
+  if (badId(actionId)) return { ok: false, offline: false, reason: "invalid actionId" };
+  const contextOut = actionId ? run(["context", actionId], { cwd }) : { status: 0, stdout: "", stderr: "" };
   if (actionId && contextOut.status !== 0) {
     return {
       ok: false,
-      offline: contextOut.status === 3 || /not recognized|not found|ENOENT/i.test(contextOut.stderr ?? ""),
+      offline: isOffline(contextOut),
       reason: (contextOut.stderr || contextOut.stdout || `kg context exited ${contextOut.status}`).trim(),
     };
   }
   let relevant = null;
   if (query) {
-    const escaped = query.replaceAll('"', '\\"');
-    const relOut = run(`kg relevant "${escaped}"`, { cwd });
+    const relOut = run(["search", query, "--limit", "10"], { cwd });
     if (relOut.status === 0) relevant = parseJsonSafe(relOut.stdout) ?? relOut.stdout.trim();
   }
   return {
@@ -47,9 +62,10 @@ export function syncGateResult({
   artifactId,
   actor = process.env.KG_ACTOR || "agent:playbook",
   cwd = process.cwd(),
-  run = runCommand,
+  run = runKg,
 }) {
   if (!result || !result.gates) return { ok: false, synced: false, reason: "invalid gate result" };
+  if (badId(actionId, artifactId, actor)) return { ok: false, synced: false, reason: "invalid id or actor" };
   const verdict = verdictFor(result);
   const gateStatus = verdict.verdict === "GO" ? "pass" : "fail";
   const summaryText = `Verdict ${verdict.verdict}: ${verdict.gates.map((g) => `${g.gate}=${g.verdict}`).join(", ")}`;
@@ -57,13 +73,13 @@ export function syncGateResult({
 
   if (artifactId) {
     const out = run(
-      `kg set-gate -a ${actor} ${artifactId} ${gateStatus} --summary="${summaryText.replaceAll('"', "'")}" -r "Synced from playbook gate.mjs"`,
+      ["set-gate", "-a", actor, artifactId, gateStatus, `--summary=${summaryText}`, "-r", "Synced from playbook gate.mjs"],
       { cwd },
     );
     if (out.status !== 0) {
       return {
         ok: false,
-        offline: out.status === 3 || /not recognized|not found|ENOENT/i.test(out.stderr ?? ""),
+        offline: isOffline(out),
         synced: false,
         reason: (out.stderr || out.stdout || `kg set-gate exited ${out.status}`).trim(),
       };
@@ -76,15 +92,15 @@ export function syncGateResult({
       .filter(([, g]) => ["fail", "error"].includes(g.status))
       .map(([name, g]) => `${name}: ${g.reason ?? `${g.blocking?.length ?? 0} blocking`}`);
     const findingId = `fnd:gate-${actionId.replace(/^act:/, "")}`;
-    const details = failing.join("; ").replaceAll('"', "'").slice(0, 240);
+    const details = failing.join("; ").slice(0, 240);
     const out = run(
-      `kg finding -a ${actor} ${findingId} ${actionId} -k gate_failure -t "Playbook gate NO-GO" --summary="${details}" --blocking -r "Recorded by playbook kg-bridge"`,
+      ["finding", "-a", actor, findingId, actionId, "-k", "risk", "-s", "high", "-t", "Playbook gate NO-GO", "-d", details, "-r", "Recorded by playbook kg-bridge"],
       { cwd },
     );
     if (out.status !== 0) {
       return {
         ok: false,
-        offline: out.status === 3 || /not recognized|not found|ENOENT/i.test(out.stderr ?? ""),
+        offline: isOffline(out),
         synced: actions.length > 0,
         actions,
         reason: (out.stderr || out.stdout || `kg finding exited ${out.status}`).trim(),

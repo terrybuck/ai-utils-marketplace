@@ -12,8 +12,8 @@ import {
 } from "../scripts/kg-librarian.mjs";
 
 test("artifactIdForPath normalizes paths into deterministic art: IDs", () => {
-  assert.equal(artifactIdForPath("src\\core\\AuthService.ts"), "art:src-core-authservice-ts");
-  assert.equal(artifactIdForPath("plugins/kg/README.md"), "art:plugins-kg-readme-md");
+  assert.match(artifactIdForPath("src\\core\\AuthService.ts"), /^art:src-core-authservice-ts-[0-9a-f]{8}$/);
+  assert.match(artifactIdForPath("plugins/kg/README.md"), /^art:plugins-kg-readme-md-[0-9a-f]{8}$/);
 });
 
 test("extractChangedFiles filters out .kg/ and node_modules/", () => {
@@ -98,4 +98,19 @@ test("parseCliArgs and runCli parse flags and invoke runLibrarian", async () => 
   assert.equal(received.base, "origin/main");
   assert.equal(received.head, "HEAD");
   assert.equal(received.gateStatus, "pass");
+});
+
+test("triageDiffWithJev rejects disallowed sidecar URLs and never fetches", async () => {
+  const res = await triageDiffWithJev({
+    files: ["a.ts"],
+    jevUrl: "http://evil.example.com",
+    fetchFn: async () => assert.fail("must not fetch"),
+  });
+  assert.equal(res.mode, "deterministic_fallback");
+  assert.match(res.reason, /disallowed/);
+});
+
+test("artifactIdForPath stays unique for long paths sharing a prefix", () => {
+  const prefix = "packages/very/long/directory/name/that/exceeds/limit/";
+  assert.notEqual(artifactIdForPath(`${prefix}a.ts`), artifactIdForPath(`${prefix}b.ts`));
 });

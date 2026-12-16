@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "AI plugins marketplace (playbook, kg) with automated quality gates",
+  "description": "AI plugins marketplace (playbook, kg, review) with automated quality gates",
   "scripts": {
     "test": "node --test \"plugins/*/tests/*.test.mjs\" \"skills/*/tests/*.test.mjs\"",
     "lint": "eslint .",

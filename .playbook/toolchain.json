@@ -118,7 +118,7 @@
     },
     "duplication": {
       "tool": "jscpd",
-      "command": "npx --no-install jscpd . --reporters json --output .playbook/local/reports/jscpd --silent --gitignore --ignore \"**/node_modules/**,**/coverage/**,**/reports/**,**/.playbook/**,**/bin/**,**/obj/**,**/TestResults/**\"",
+      "command": "npx --no-install jscpd . --reporters json --output .playbook/local/reports/jscpd --silent --gitignore --ignore \"**/node_modules/**,**/coverage/**,**/reports/**,**/.playbook/**,**/.claude-plugin/**,**/bin/**,**/obj/**,**/TestResults/**\"",
       "report": {
         "path": ".playbook/local/reports/jscpd/jscpd-report.json",
         "format": "jscpd-json"

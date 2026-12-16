@@ -24,7 +24,7 @@ and specs first and asks only what the documents do not answer.
 Cover these topics. Skip a topic when the documents settle it.
 
 1. Which behaviors the ADR requires, in user terms.
-2. How to cut each behavior into one vertical slice. A slice crosses every layer it needs.
+2. How to cut each behavior into one vertical slice. A slice crosses every layer it needs. Aim for 200 changed production lines or fewer (tests do not count). Stack dependent slices for larger changes, without sacrificing quality.
 3. The order of the slices and which slices depend on others.
 4. The acceptance criteria for each slice.
 5. What is out of scope for each slice.

@@ -58,7 +58,7 @@ test("syncGateResult updates artifact gate on GO and records blocking finding on
   assert.equal(noGoRes.verdict, "NO-GO");
   assert.equal(calls.length, 2);
   assert.match(calls[0], /set-gate -a agent:test art:slice-1 fail/);
-  assert.match(calls[1], /finding -a agent:test fnd:gate-slice-1 act:slice-1 -k risk -s high/);
+  assert.match(calls[1], /finding -a agent:test fnd:gate-slice-1 act:slice-1 -k risk -t Playbook gate NO-GO --summary=.* --blocking/);
 });
 
 test("syncGateResult degrades cleanly when kg is offline", () => {

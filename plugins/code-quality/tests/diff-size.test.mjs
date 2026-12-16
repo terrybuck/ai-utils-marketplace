@@ -53,13 +53,15 @@ test("isPrCreateCommand and extractPrBaseBranch parse gh pr create variants", ()
   assert.equal(isPrCreateCommand("gh pr create --fill"), true);
   assert.equal(isPrCreateCommand("git commit -m 'msg'"), false);
   assert.equal(extractPrBaseBranch("gh pr create --base feat/slice-1 --fill"), "feat/slice-1");
+  assert.equal(extractPrBaseBranch('gh pr create --title "Fix A-B test" --base feat/prev'), "feat/prev");
   assert.equal(extractPrBaseBranch("gh pr create -B main"), "main");
   assert.equal(extractPrBaseBranch('gh pr create --base="release/v1"'), "release/v1");
   assert.equal(extractPrBaseBranch("gh pr create --fill"), null);
 });
 
-test("measurePrDiffSize counts only production changes against base branch in a git repo", () => {
+test("measurePrDiffSize counts only production changes against base branch and handles diverged main + auto-detect", () => {
   const dir = mkdtempSync(join(tmpdir(), "code-quality-diff-"));
+  const nonGitDir = mkdtempSync(join(tmpdir(), "code-quality-nongit-"));
   try {
     const git = (args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
     git(["init", "-b", "main"]);
@@ -77,12 +79,21 @@ test("measurePrDiffSize counts only production changes against base branch in a 
     git(["add", "."]);
     git(["commit", "-m", "add feature and tests"]);
 
-    const result = measurePrDiffSize(dir, "main");
-    assert.ok(result);
-    assert.equal(result.baseRef, "main");
-    assert.equal(result.productionLoc, 11);
-    assert.equal(result.excludedLoc, 300);
+    git(["checkout", "main"]);
+    writeFileSync(join(dir, "src/unrelated.mjs"), `${"export const u = 1;\n".repeat(50)}`);
+    git(["add", "."]);
+    git(["commit", "-m", "diverge main"]);
+    git(["checkout", "feature"]);
+
+    const autoDetected = measurePrDiffSize(dir, null);
+    assert.ok(autoDetected);
+    assert.equal(autoDetected.baseRef, "main");
+    assert.equal(autoDetected.productionLoc, 11);
+    assert.equal(autoDetected.excludedLoc, 300);
+
+    assert.equal(measurePrDiffSize(nonGitDir, null), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(nonGitDir, { recursive: true, force: true });
   }
 });

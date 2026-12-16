@@ -36,6 +36,18 @@
       ]
     },
     {
+      "name": "review",
+      "source": "review",
+      "description": "Standalone role-based AI code review plugin: Jev per-file attention routing (route mode default), 3 rubric-scoped specialist reviewers (spec, security, test), verifier precision filter, 1-attempt auto-fix loop, and zero-model review-watch polling.",
+      "version": "0.2.0",
+      "agents": [
+        "./agents/spec-reviewer.agent.md",
+        "./agents/security-reviewer.agent.md",
+        "./agents/test-reviewer.agent.md",
+        "./agents/verifier.agent.md"
+      ]
+    },
+    {
       "name": "code-quality",
       "source": "code-quality",
       "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target) and self-documenting code with minimal comments.",

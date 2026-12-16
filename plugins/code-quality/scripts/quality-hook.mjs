@@ -77,18 +77,19 @@ export function buildPrSizeNudge({ productionLoc, excludedLoc, baseRef, limit })
 }
 
 export function evaluateHook({ event, payload = {}, env = process.env, measure = measurePrDiffSize }) {
-  const normalizedEvent = normalizeEventName(event || payload.hook_event_name || payload.hookEventName);
-  const harness = detectHarness(payload);
+  const safePayload = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  const normalizedEvent = normalizeEventName(event || safePayload.hook_event_name || safePayload.hookEventName);
+  const harness = detectHarness(safePayload);
 
   if (normalizedEvent === "SessionStart") {
     return formatHookOutput({ event: "SessionStart", context: SESSION_STEERING, harness });
   }
 
   if (normalizedEvent === "PreToolUse") {
-    const command = extractCommand(payload);
+    const command = extractCommand(safePayload);
     if (!isPrCreateCommand(command)) return null;
 
-    const cwd = payload.cwd || process.cwd();
+    const cwd = safePayload.cwd || process.cwd();
     const explicitBase = extractPrBaseBranch(command);
     const diff = measure(cwd, explicitBase);
     const limit = parseMaxPrLoc(env);
@@ -113,7 +114,8 @@ async function readStdinJson() {
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -127,5 +129,5 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main();
+  main().catch(() => process.exit(0));
 }

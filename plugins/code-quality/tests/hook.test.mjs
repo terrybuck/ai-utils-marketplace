@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_MAX_PR_LOC,
   SESSION_STEERING,
@@ -7,6 +9,8 @@ import {
   extractCommand,
   parseMaxPrLoc,
 } from "../scripts/quality-hook.mjs";
+
+const HOOK_SCRIPT = fileURLToPath(new URL("../scripts/quality-hook.mjs", import.meta.url));
 
 test("SessionStart emits Claude Code hookSpecificOutput with steering", () => {
   const raw = evaluateHook({
@@ -69,4 +73,21 @@ test("extractCommand handles Copilot JSON-encoded toolArgs and env overrides lim
   );
   assert.equal(parseMaxPrLoc({ CODE_QUALITY_MAX_PR_LOC: "150" }), 150);
   assert.equal(parseMaxPrLoc({ CODE_QUALITY_MAX_PR_LOC: "invalid" }), DEFAULT_MAX_PR_LOC);
+  assert.equal(evaluateHook({ event: "PreToolUse", payload: null }), null);
+});
+
+test("CLI entrypoint handles SessionStart and null stdin safely", () => {
+  const stdout = execFileSync("node", [HOOK_SCRIPT, "--event", "SessionStart"], {
+    input: JSON.stringify({ session_id: "s1", hook_event_name: "SessionStart" }),
+    encoding: "utf8",
+  });
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
+  assert.match(parsed.hookSpecificOutput.additionalContext, /200/);
+
+  const nullOut = execFileSync("node", [HOOK_SCRIPT, "--event", "PreToolUse"], {
+    input: "null",
+    encoding: "utf8",
+  });
+  assert.equal(nullOut.trim(), "");
 });

@@ -12,7 +12,7 @@ const EXCLUDED_PATH_PATTERNS = [
 ];
 
 const PR_CREATE_RE = /\bgh\s+pr\s+create\b/;
-const BASE_FLAG_RE = /(?:--base|-B)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/;
+const BASE_FLAG_RE = /(?:^|\s)(?:--base|-B)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/;
 const RENAME_BRACE_RE = /\{[^{}]*=>\s*([^{}]*)\}/g;
 const SIMPLE_RENAME_RE = /^.+\s=>\s(.+)$/;
 

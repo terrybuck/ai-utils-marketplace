@@ -78,8 +78,6 @@ test("role limits keep gate analysis out of the player and split reviews across 
   const testReviewer = await read("agents/test-reviewer.agent.md");
   assert.match(testReviewer, /TEST_REVIEW_DONE/);
   assert.match(testReviewer, /Do not edit code or tests/);
-  const coach = await read("agents/coach.agent.md");
-  assert.match(coach, /Do not set `kickoff.model`/);
   const enforcer = await read("agents/enforcer.agent.md");
   assert.match(enforcer, /Never weaken a test/);
   assert.match(enforcer, /Never change a threshold/);

@@ -94,7 +94,7 @@ export function syncGateResult({
     const findingId = `fnd:gate-${actionId.replace(/^act:/, "")}`;
     const details = failing.join("; ").slice(0, 240);
     const out = run(
-      ["finding", "-a", actor, findingId, actionId, "-k", "risk", "-s", "high", "-t", "Playbook gate NO-GO", "-d", details, "-r", "Recorded by playbook kg-bridge"],
+      ["finding", "-a", actor, findingId, actionId, "-k", "risk", "-t", "Playbook gate NO-GO", `--summary=${details}`, "--blocking", "-r", "Recorded by playbook kg-bridge"],
       { cwd },
     );
     if (out.status !== 0) {

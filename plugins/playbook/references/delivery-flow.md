@@ -41,7 +41,16 @@ The first gate run on the referee branch is free. It does not use an attempt.
 When the verdict is still NO-GO after attempt 3, the referee sends `ESCALATION`.
 The coach tells the human. Each attempt uses a fresh enforcer session.
 
-## Review feedback
+## Review feedback and PR gate watch
+
+After opening a slice PR, the referee watches CI checks and `plugins/review` labels with `watch-pr.mjs` (zero LLM polling).
+Worker loops poll `plugins/review/scripts/review-watch.mjs --fail-if-pending`, claim PRs with `review:in-progress`, run queued specialist roles, and filter through `verifier.agent.md`.
+
+When CI gates fail or `review:changes-requested` is applied:
+
+1. On an infra flake, rerun the failed job once without editing code.
+2. On a concrete code, gate, or verified review failure, perform **at most 1** automated fix attempt, re-verify gates locally, push, and re-watch once.
+3. If checks or review still fail after 1 attempt, stop and escalate to the human.
 
 When the human requests changes on a slice PR:
 

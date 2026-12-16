@@ -63,11 +63,17 @@ You work in a new worktree and branch that start from the player branch.
    the code review and test review findings, the manual test evidence
    (steps, results, screenshots or output), the enforcer passes used,
    the Flags, each unavailable gate, and the old-code issues filed.
-11. **Merge on GO.** When the final verdict is `GO` and the PR has no Flags, merge the PR with
-    `gh pr merge <pr> --merge`. Do not use `--delete-branch`: dependent slices use this branch as their base.
-    Check that the PR state is `MERGED`. When there are Flags, do not merge. Leave the PR open for the human.
-    The merge closes the sub-issue.
-12. **Hand off.** Send `REFEREE_DONE` to the coach before you go idle. Include `verdict: GO` and
+11. **Watch CI and role review.** After opening the PR, run `watch-pr.mjs --pr <pr>` (zero-token watch)
+    to wait for GitHub Actions gates and `plugins/review` labels (`review:pass` or `review:changes-requested`).
+    - On infra flake (`exit 2`), run `gh run rerun <run-id> --failed` once. Do not edit code.
+    - On a concrete gate failure or `review:changes-requested` with `retry_attempted: false`, start **at most 1**
+      enforcer pass, re-run local gates, push, add `retry:attempted`, and re-watch once.
+    - If checks or `review:changes-requested` fail again after 1 retry, stop and leave the PR open for the human.
+12. **Merge on GO.** Merge with `gh pr merge <pr> --merge` only when the verdict is `GO`, CI checks pass,
+    `review:changes-requested` is absent, and the PR has no Flags. Do not use `--delete-branch`: dependent
+    slices use this branch as their base. Check that the PR state is `MERGED`. When there are Flags or
+    unresolved review changes, leave the PR open for the human. The merge closes the sub-issue.
+13. **Hand off.** Send `REFEREE_DONE` to the coach before you go idle. Include `verdict: GO` and
     `merged: yes` or `merged: no (<reason>)`.
 
 ## Reviewers

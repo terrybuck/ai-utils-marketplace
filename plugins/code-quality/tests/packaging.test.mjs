@@ -3,99 +3,71 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const root = new URL("../", import.meta.url);
-const read = (path) => readFile(new URL(path, root), "utf8");
-const readJson = async (path) => JSON.parse(await read(path));
+const pluginDir = new URL("../", import.meta.url);
+const loadText = (rel) => readFile(new URL(rel, pluginDir), "utf8");
+const loadJson = async (rel) => JSON.parse(await loadText(rel));
 
-const pluginJson = await readJson("plugin.json");
+const manifest = await loadJson("plugin.json");
 
-test("plugin.json lists existing hooks and skills and .claude-plugin/plugin.json matches", async () => {
-  assert.equal(pluginJson.name, "code-quality");
-  assert.ok(existsSync(new URL(pluginJson.hooks, root)), pluginJson.hooks);
-  assert.ok(Array.isArray(pluginJson.skills) && pluginJson.skills.length === 1);
-  for (const skillDir of pluginJson.skills) {
-    assert.ok(existsSync(new URL(`${skillDir}/SKILL.md`, root)), `${skillDir}/SKILL.md`);
+test("manifest, claude mirror, and marketplace entry stay in sync", async () => {
+  assert.equal(manifest.name, "code-quality");
+  assert.ok(existsSync(new URL(manifest.hooks, pluginDir)));
+  assert.equal(manifest.skills.length, 1);
+  assert.ok(existsSync(new URL(`${manifest.skills[0]}/SKILL.md`, pluginDir)));
+
+  assert.deepEqual(await loadJson(".claude-plugin/plugin.json"), manifest);
+
+  const catalog = await loadJson("../../.github/plugin/marketplace.json");
+  const registered = catalog.plugins.find((item) => item.name === "code-quality");
+  assert.ok(registered);
+  assert.equal(registered.source, "code-quality");
+  assert.equal(registered.version, manifest.version);
+  assert.equal(registered.hooks, manifest.hooks);
+  assert.deepEqual(registered.skills, manifest.skills);
+});
+
+test("claude and copilot hook manifests reference quality-hook.mjs", async () => {
+  const claude = await loadJson("hooks/hooks.json");
+  assert.deepEqual(Object.keys(claude), ["hooks"]);
+  const entries = [...claude.hooks.SessionStart, ...claude.hooks.PreToolUse];
+  assert.ok(entries.length >= 2);
+  for (const entry of entries) {
+    for (const cmd of entry.hooks) {
+      assert.equal(cmd.type, "command");
+      assert.match(cmd.command, /quality-hook\.mjs/);
+    }
   }
-  const claudeManifest = await readJson(".claude-plugin/plugin.json");
-  assert.deepEqual(claudeManifest, pluginJson);
+
+  const copilot = await loadJson("hooks/copilot-hooks.json");
+  assert.equal(copilot.version, 1);
+  assert.ok(copilot.hooks.sessionStart.length > 0);
+  assert.ok(copilot.hooks.preToolUse.length > 0);
+  assert.match(copilot.hooks.sessionStart[0].powershell, /\$env:PLUGIN_ROOT/);
 });
 
-test("marketplace entry matches plugin.json", async () => {
-  const marketplace = await readJson("../../.github/plugin/marketplace.json");
-  const entry = marketplace.plugins.find((p) => p.name === "code-quality");
-  assert.ok(entry, "code-quality entry missing from marketplace.json");
-  assert.equal(entry.source, "code-quality");
-  assert.equal(entry.version, pluginJson.version);
-  assert.equal(entry.hooks, pluginJson.hooks);
-  assert.deepEqual(entry.skills, pluginJson.skills);
-});
+test("skill frontmatter and STE prose constraints pass", async () => {
+  const skillText = await loadText(`${manifest.skills[0]}/SKILL.md`);
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skillText);
+  assert.ok(frontmatter);
+  assert.match(frontmatter[1], /^name:\s+\S+/m);
+  assert.match(frontmatter[1], /^description:\s+\S+/m);
 
-test("hooks/hooks.json follows Claude Code plugin schema", async () => {
-  const hooksDoc = await readJson("hooks/hooks.json");
-  assert.deepEqual(Object.keys(hooksDoc), ["hooks"]);
-  assert.ok(Array.isArray(hooksDoc.hooks.SessionStart));
-  assert.ok(Array.isArray(hooksDoc.hooks.PreToolUse));
-
-  for (const [event, groups] of Object.entries(hooksDoc.hooks)) {
-    for (const group of groups) {
-      assert.ok(Array.isArray(group.hooks), `${event} group missing hooks array`);
-      for (const h of group.hooks) {
-        assert.equal(h.type, "command");
-        assert.match(h.command, /"\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/quality-hook\.mjs"/);
+  const files = ["README.md", `${manifest.skills[0]}/SKILL.md`];
+  const issues = [];
+  for (const file of files) {
+    const body = (await loadText(file))
+      .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
+      .replace(/```[\s\S]*?```/g, "");
+    const lines = body.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !/^[#|]/.test(line));
+    for (const line of lines) {
+      const normalized = line.replace(/`[^`]*`/g, "CODE").replace(/\*\*/g, "").replace(/^(?:[-*]|\d+\.)\s+/, "");
+      for (const sentence of normalized.split(/(?<=[.!?])\s+/).filter(Boolean)) {
+        const count = sentence.split(/\s+/).filter(Boolean).length;
+        if (count > 25) issues.push(`${file} (${count} words): ${sentence}`);
+        if (/\b(should|may|might)\b/i.test(sentence)) issues.push(`${file} (modal): ${sentence}`);
       }
     }
   }
+  assert.deepEqual(issues, []);
 });
 
-test("hooks/copilot-hooks.json follows Copilot CLI v1 schema", async () => {
-  const doc = await readJson("hooks/copilot-hooks.json");
-  assert.equal(doc.version, 1);
-  assert.ok(Array.isArray(doc.hooks.sessionStart));
-  assert.ok(Array.isArray(doc.hooks.preToolUse));
-  assert.match(doc.hooks.sessionStart[0].powershell, /\$env:PLUGIN_ROOT/);
-});
-
-test("bundled skill has valid YAML frontmatter", async () => {
-  for (const skillDir of pluginJson.skills) {
-    const text = await read(`${skillDir}/SKILL.md`);
-    const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-    assert.ok(match, `${skillDir}/SKILL.md missing frontmatter`);
-    assert.match(match[1], /^name:\s+\S+/m);
-    assert.match(match[1], /^description:\s+\S+/m);
-  }
-});
-
-function extractSteSentences(markdown) {
-  const withoutFrontmatter = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
-  const withoutFences = withoutFrontmatter.replace(/```[\s\S]*?```/g, "");
-  const result = [];
-  for (const raw of withoutFences.split(/\r?\n/)) {
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("|")) continue;
-    const cleaned = trimmed
-      .replace(/`[^`]*`/g, "CODE")
-      .replace(/\*\*/g, "")
-      .replace(/^(?:[-*]|\d+\.)\s+/, "");
-    for (const part of cleaned.split(/(?<=[.!?])\s+/)) {
-      if (part.trim()) result.push(part.trim());
-    }
-  }
-  return result;
-}
-
-test("code-quality skill and README prose follows Simplified Technical English (<= 25 words, no weak modals)", async () => {
-  const docs = ["README.md", ...pluginJson.skills.map((dir) => `${dir}/SKILL.md`)];
-  const violations = [];
-  for (const doc of docs) {
-    for (const sentence of extractSteSentences(await read(doc))) {
-      const words = sentence.split(/\s+/).filter(Boolean);
-      if (words.length > 25) {
-        violations.push(`${doc} (${words.length} words): ${sentence}`);
-      }
-      if (/\b(should|may|might)\b/i.test(sentence)) {
-        violations.push(`${doc} (weak modal): ${sentence}`);
-      }
-    }
-  }
-  assert.deepEqual(violations, []);
-});

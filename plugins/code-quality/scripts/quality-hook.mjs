@@ -15,14 +15,8 @@ export const SESSION_STEERING = [
 ].join("\n");
 
 export function parseArgs(argv) {
-  let event = null;
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--event" && argv[i + 1]) {
-      event = argv[i + 1];
-      i += 1;
-    }
-  }
-  return { event };
+  const idx = argv.indexOf("--event");
+  return { event: idx >= 0 && argv[idx + 1] ? argv[idx + 1] : null };
 }
 
 export function parseMaxPrLoc(env = process.env) {

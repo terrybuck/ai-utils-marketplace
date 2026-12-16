@@ -1,18 +1,18 @@
 # playbook
 
-ADR-driven vertical-slice delivery with five agents.
+ADR-driven vertical-slice delivery with seven agents.
 
 | Agent | Role |
 |---|---|
 | `gm` | Takes a rough idea. Grills you. Records each decision as a GitHub ADR issue. You approve with the `adr-approved` label. Hands off to the coach. Never writes code. |
 | `coach` | Reads the ADR issue and specs. Plans slices with you. Creates one sub-issue for each slice. Starts the other agents. Never writes code. |
 | `player` | Reads one sub-issue. Builds the slice with TDD (red, green, refactor). Runs the gates once. Hands off to the referee. |
-| `referee` | Reads the gate reports. Reviews the code against the ADR. Runs the program and tests it by hand. Issues a GO or NO-GO verdict. Starts an enforcer on NO-GO (3 attempts). Opens the PR. Never fixes code. |
+| `referee` | Runs the gates. Delegates code and test reviews in parallel. Runs the program and tests it by hand. Issues a GO or NO-GO verdict. Starts an enforcer on NO-GO (3 attempts). Opens the PR. Never fixes code. |
+| `code-reviewer` | Reviews production code changes against the ADR and sub-issue. Reports findings to the referee. Never edits code or tests. |
+| `test-reviewer` | Reviews test changes against acceptance criteria for strength and coverage gaps. Reports findings to the referee. Never edits code or tests. |
 | `enforcer` | Fixes what failed validation. Never weakens tests or changes thresholds. Never runs the gates. |
 
-Each agent file pins its model in the `model` frontmatter field. The `gm`, `referee`, and
-`enforcer` run on `claude-opus-5.5`. The `coach` and `player` run on `claude-sonnet-5.5`.
-See the model routing table in `references/handoff-protocol.md`.
+Agent files do not pin models. The harness or external routing selects the model for each role.
 Agents hand off by session messages only.
 
 ## Flow

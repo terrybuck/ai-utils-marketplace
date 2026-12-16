@@ -13,7 +13,15 @@ test("plugin.json lists existing agents and the Claude manifest points to it", a
   assert.equal(pluginJson.name, "playbook");
   assert.deepEqual(
     pluginJson.agents.map((a) => a.split("/").pop()),
-    ["gm.agent.md", "coach.agent.md", "player.agent.md", "referee.agent.md", "enforcer.agent.md"],
+    [
+      "gm.agent.md",
+      "coach.agent.md",
+      "player.agent.md",
+      "referee.agent.md",
+      "code-reviewer.agent.md",
+      "test-reviewer.agent.md",
+      "enforcer.agent.md",
+    ],
   );
   for (const agent of pluginJson.agents) assert.ok(existsSync(new URL(agent, root)), agent);
   assert.equal((await read(".claude-plugin/plugin.json")).trim(), "../plugin.json");
@@ -28,24 +36,15 @@ test("marketplace entry matches plugin.json", async () => {
   assert.deepEqual(entry.agents, pluginJson.agents);
 });
 
-const modelRouting = {
-  gm: "claude-opus-5.5",
-  coach: "claude-sonnet-5.5",
-  player: "claude-sonnet-5.5",
-  referee: "claude-opus-5.5",
-  enforcer: "claude-opus-5.5",
-};
-
-test("agents have frontmatter and pin the routed model", async () => {
+test("agents have frontmatter and do not pin hardcoded models", async () => {
   for (const agent of pluginJson.agents) {
     const text = await read(agent);
     const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
     assert.ok(match, `${agent} frontmatter`);
-    const name = /^name: (\w+)/m.exec(match[1])?.[1];
+    const name = /^name: ([\w-]+)/m.exec(match[1])?.[1];
     assert.ok(name, `${agent} name`);
     assert.match(match[1], /^description:/m);
-    const model = /^model: (\S+)/m.exec(match[1])?.[1];
-    assert.equal(model, modelRouting[name], `${agent} must pin ${modelRouting[name]}`);
+    assert.doesNotMatch(match[1], /^model:/m, `${agent} must not pin a hardcoded model`);
   }
 });
 
@@ -58,7 +57,7 @@ test("agents reference files that exist", async () => {
   }
 });
 
-test("role limits bound player self-repair and keep installs out of players and referees", async () => {
+test("role limits keep gate analysis out of the player and split reviews across code and test reviewers", async () => {
   const player = await read("agents/player.agent.md");
   assert.match(player, /Never compute scores by hand/);
   assert.match(player, /at most 2 self-repair passes/);
@@ -69,14 +68,25 @@ test("role limits bound player self-repair and keep installs out of players and 
   assert.match(referee, /Never auto-merge a PR that has Flags/);
   const coach = await read("agents/coach.agent.md");
   assert.match(coach, /Do not set `kickoff.model`/);
+  assert.match(referee, /code-reviewer.*test-reviewer/);
   assert.doesNotMatch(referee, /Fix mistakes in code and tests yourself/);
   assert.match(referee, /You do not fix code/);
   assert.doesNotMatch(referee, /kickoff\.model: "/);
+  const codeReviewer = await read("agents/code-reviewer.agent.md");
+  assert.match(codeReviewer, /CODE_REVIEW_DONE/);
+  assert.match(codeReviewer, /Do not edit code or tests/);
+  const testReviewer = await read("agents/test-reviewer.agent.md");
+  assert.match(testReviewer, /TEST_REVIEW_DONE/);
+  assert.match(testReviewer, /Do not edit code or tests/);
+  const coach = await read("agents/coach.agent.md");
+  assert.match(coach, /Do not set `kickoff.model`/);
   const enforcer = await read("agents/enforcer.agent.md");
   assert.match(enforcer, /Never weaken a test/);
   assert.match(enforcer, /Never change a threshold/);
   assert.match(enforcer, /Do not run `gate\.mjs run`/);
   const handoff = await read("references/handoff-protocol.md");
+  assert.match(handoff, /CODE_REVIEW_DONE/);
+  assert.match(handoff, /TEST_REVIEW_DONE/);
   assert.match(handoff, /ENFORCER_DONE/);
   assert.match(handoff, /self_repair_passes:/);
   assert.match(handoff, /## Model routing/);

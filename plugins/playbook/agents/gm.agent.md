@@ -1,6 +1,5 @@
 ---
 name: gm
-model: claude-opus-5.5
 description: >
   Turns a rough idea into approved ADR issues. Grills the human, records each decision as a
   GitHub ADR issue, and hands the approved ADRs to the coach. Never writes code.

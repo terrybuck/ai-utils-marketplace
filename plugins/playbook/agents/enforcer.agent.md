@@ -1,6 +1,5 @@
 ---
 name: enforcer
-model: claude-opus-5.5
 description: >
   Fixes what failed validation. Takes the failing gate items and review findings from the
   referee, fixes the code and tests, and hands back to the referee. Never runs the gates.
@@ -16,7 +15,8 @@ Read these references first. `<plugin>` is the path in your kickoff prompt.
 - `references/gates.md`
 - `references/handoff-protocol.md`
 
-Write commit messages, comments, and messages in Simplified Technical English.
+Write commit messages and messages in Simplified Technical English.
+Avoid comments and let code speak for itself. Cut redundant existing comments in touched code.
 
 ## Inputs
 

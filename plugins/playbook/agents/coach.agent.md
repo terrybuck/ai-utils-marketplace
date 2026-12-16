@@ -1,6 +1,5 @@
 ---
 name: coach
-model: claude-sonnet-5.5
 description: >
   Orchestrates ADR-driven vertical slices. Plans slices with the human, creates sub-issues,
   sets up the gate toolchain once, and starts player and referee sessions. Never writes code.
@@ -29,13 +28,14 @@ Write all output in Simplified Technical English. Use the terms in `CONTEXT.md`.
 | gm | Grill an idea with the human. Record each decision as an ADR issue. Send `GM_DONE`. |
 | coach | Plan, create sub-issues, set up the toolchain, start and track sessions. |
 | player | Build one slice with TDD. Run the gates once. Send `PLAYER_DONE`. |
-| referee | Read the gate reports, review the slice, issue GO or NO-GO, open the PR. Send `REFEREE_DONE`. |
+| referee | Run gates, coordinate code and test reviewers, test by hand, issue GO or NO-GO, open the PR. Send `REFEREE_DONE`. |
+| code-reviewer | Review production code changes against the ADR and sub-issue. Send `CODE_REVIEW_DONE` to the referee. |
+| test-reviewer | Review test changes against acceptance criteria. Send `TEST_REVIEW_DONE` to the referee. |
 | enforcer | Fix what failed validation. The referee starts it. Send `ENFORCER_DONE` to the referee. |
 
 Create player and referee with `create_session`. Set `kickoff.agent`, `kickoff.mode:
 "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. Each agent file sets its model in the `model` frontmatter field.
-See the model routing table in `handoff-protocol.md`.
+Do not set `kickoff.model`. The harness or external routing selects the model for each role.
 
 ## Sources of truth
 

@@ -8,8 +8,7 @@ The referee prints it with `gate.mjs verdict` and writes it in the PR body and i
 
 - Create each role with `create_session`. Set `kickoff.agent`, `kickoff.mode: "interactive"`,
   `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-- Do not set `kickoff.model` for any role. Each agent file sets its model in the `model`
-  frontmatter field. See "Model routing" below.
+- Do not set `kickoff.model` for any role. The harness or external routing selects the model.
 - An idle notice carries no result. Send the result message with `send_session_message`
   before the session goes idle.
 - Reply to the creator session named in the kickoff prompt.
@@ -19,16 +18,8 @@ The referee prints it with `gate.mjs verdict` and writes it in the PR body and i
 
 ## Model routing
 
-Each agent file pins one model in its frontmatter. The human chose these models.
-Change a model in the agent file only. Do not override it in a kickoff.
-
-| Agent | Model | Reason |
-|---|---|---|
-| gm | `claude-opus-5.5` | Deep questions and decision records |
-| coach | `claude-sonnet-5.5` | Planning and orchestration in many short turns |
-| player | `claude-sonnet-5.5` | TDD coding, where speed matters |
-| referee | `claude-opus-5.5` | Code review and verdicts need strong judgement |
-| enforcer | `claude-opus-5.5` | The model the human chose in ADR 0004 |
+Agent files do not pin models. The harness or external routing selects the model for each role.
+Do not set `kickoff.model` in any kickoff prompt.
 
 ## Plugin path
 
@@ -59,12 +50,28 @@ sub-issue, player branch, and the same base branch. The referee also gets the pl
 result and report paths. These paths point to the primary checkout's local report folder.
 Gate runs use `base` so that the whole slice is the Blocking scope.
 
+## Reviewer kickoff prompt
+
+The referee creates `code-reviewer` and `test-reviewer` in parallel with `create_session`.
+Set `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
+Do not set `kickoff.model`. Each reviewer prompt has these fields:
+
+```text
+role: code-reviewer | test-reviewer
+plugin: <absolute path of the playbook plugin>
+slice: <sub-issue number or URL>
+adr: <ADR issue number or URL>        (code-reviewer only)
+base: <slice base branch>
+referee_branch: <referee branch>
+attempt: <0-3>
+```
+
 ## Enforcer kickoff prompt
 
 The referee creates the enforcer with `create_session`. Set `kickoff.agent: "enforcer"`,
 `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. Set `workspace_type:
-"worktree"` and set `base_branch` to the referee branch. The enforcer prompt has these fields:
+Do not set `kickoff.model`. Set `workspace_type: "worktree"` and set `base_branch` to the
+referee branch. The enforcer prompt has these fields:
 
 ```text
 role: enforcer
@@ -125,6 +132,26 @@ the enforcer cannot fix ends in `ESCALATION`. `attempts_used` counts enforcer pa
 The PR body holds the reason for each gate.
 On `GO` with no Flags, the referee merges the PR and sends `merged: yes`.
 With Flags, or when the merge fails, the referee leaves the PR open and sends `merged: no (<reason>)`.
+
+### CODE_REVIEW_DONE (code-reviewer to referee)
+
+```text
+CODE_REVIEW_DONE
+slice: #<n>
+branch: <referee branch>
+attempt: <0-3>
+findings: <one short line per finding with file and line, or none>
+```
+
+### TEST_REVIEW_DONE (test-reviewer to referee)
+
+```text
+TEST_REVIEW_DONE
+slice: #<n>
+branch: <referee branch>
+attempt: <0-3>
+findings: <one short line per finding with file and line, or none>
+```
 
 ### ENFORCER_DONE (enforcer to referee)
 

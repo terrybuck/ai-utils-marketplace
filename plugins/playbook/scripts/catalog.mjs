@@ -160,6 +160,9 @@ function nodeProfile(root) {
         command: `${exec} jscpd . --reporters json --output .playbook/local/reports/jscpd --silent --gitignore --ignore "${JSCPD_IGNORE}"`,
         report: { path: JSCPD_REPORT, format: "jscpd-json" },
       },
+      ...(pkg.scripts?.invariants
+        ? { invariants: { tool: "invariants", command: "npm run invariants" } }
+        : {}),
     },
   };
 }

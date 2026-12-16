@@ -35,6 +35,7 @@ Every kickoff prompt has these fields, one per line:
 role: player | referee
 plugin: <absolute path of the playbook plugin>
 slice: <sub-issue number or URL>
+kg_action_id: <KG action ID>         (optional, when repo uses .kg/)
 adr: <ADR issue number or URL>        (referee only)
 base: <slice base branch>
 player_branch: <player branch>        (referee only)
@@ -106,6 +107,7 @@ slice: #<n>
 branch: <branch>
 worktree: <path>
 gates: pass | fail | unavailable
+self_repair_passes: <0-2>
 gate_result: <absolute result path>
 reports: <absolute report paths>
 unavailable: <tool names or none>

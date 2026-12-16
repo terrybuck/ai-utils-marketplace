@@ -16,6 +16,7 @@ export default [
       sourceType: "module",
       globals: {
         AbortController: "readonly",
+        AbortSignal: "readonly",
         Buffer: "readonly",
         URL: "readonly",
         clearTimeout: "readonly",
@@ -23,6 +24,7 @@ export default [
         fetch: "readonly",
         process: "readonly",
         setTimeout: "readonly",
+        structuredClone: "readonly",
       },
     },
     rules: {

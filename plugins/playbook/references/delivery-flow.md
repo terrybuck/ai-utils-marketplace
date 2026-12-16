@@ -56,7 +56,7 @@ When CI gates fail or `review:changes-requested` is applied:
 When the human requests changes on a slice PR:
 
 1. Read the PR comments.
-2. Start a fresh player from the PR comments and the sub-issue. Same budget: one gate attempt.
+2. Start a fresh player from the PR comments and the sub-issue. Same budget: up to 2 self-repair passes.
 3. When the player is done, start a fresh referee. Same budget: 3 enforcer passes.
 4. Do not reuse the earlier sessions.
 
@@ -77,6 +77,6 @@ The referee opens one PR for each slice. The PR body is the full referee report.
 - Holds the manual test evidence: steps, results, and screenshots or output.
 - Names every unavailable gate as `gate unavailable: <name>`.
 - Says `manual test unavailable: <reason>` when the program cannot be run.
-- Lists every changed threshold or toolchain file under a "Flags" heading.
+- Lists every changed threshold, toolchain file, unavailable gate, or unavailable manual test under "Flags".
 - Names the old-code issues filed, or says none.
 - Names the number of enforcer passes used.

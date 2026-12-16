@@ -1,8 +1,8 @@
 # Gates
 
-A Gate is an automated check that a slice must pass. Five gates exist: CRAP, mutation,
-coverage, issues, and duplication. Libraries run the gates. Scripts run the libraries.
-No agent computes or analyses a gate result by hand.
+A Gate is an automated check that a slice must pass. Six gates exist: CRAP, mutation,
+coverage, issues, duplication, and optional invariants. Libraries and scripts run the gates.
+No agent computes or overrides a gate result by hand.
 
 ## Thresholds
 
@@ -15,6 +15,7 @@ These are fixed plugin defaults. They live in `scripts/gate.mjs`.
 | Coverage | 80% or more of the changed executable lines run in a test. |
 | Issues | The changed code has 0 issues at error severity. Warnings are reported but do not block. |
 | Duplication | 3% or less of the changed lines are in a duplicated block. |
+| Invariants | Optional project script (`npm run invariants`) exits with code 0. |
 
 The referee must flag any change to a threshold or to a toolchain file.
 
@@ -88,12 +89,14 @@ the review, or the manual test find a problem. The referee never changes a `NO-G
 When a gate is `unavailable`:
 
 1. Continue the work. Do not stop.
-2. Write `gate unavailable: <name>` in the PR body. `<name>` is the tool name.
+2. Write `gate unavailable: <name>` in the PR body and under Flags. `<name>` is the tool name.
 3. Tell the human at once. Name the tool and the reason.
+4. Do not auto-merge the PR. Leave it open for human review.
 
 ## Role limits
 
-- The player runs the gates once and reports the report paths. It does not read or analyse them.
+- The player runs the gates and may run at most 2 local self-repair passes on blocking failures.
+- The player never weakens tests, computes scores by hand, or changes thresholds.
 - The referee reads the reports and the result file. It issues the verdict. It does not fix code. It does not compute scores.
 - The enforcer reads the failing items. It fixes code and tests. It does not run the gates.
 - Agents do not choose, check, or install gate libraries. The coach runs `toolchain.mjs`.

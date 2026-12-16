@@ -226,3 +226,59 @@ test("checkTool finds a prefixed npm package and an ESLint config", () => {
   writeFileSync(join(root, "eslint.config.js"), "");
   assert.equal(checkTool(root, { type: "eslint-config" }).installed, true);
 });
+
+test("invariants gate runs optional exit-code command and is omitted when unconfigured", () => {
+  const { root } = fixture({
+    invariants: { tool: "invariants", command: "npm run invariants" },
+  });
+  const passRes = runGates({
+    root,
+    base: "main",
+    only: ["invariants"],
+    run: () => ({ status: 0, stdout: "all invariants ok", stderr: "" }),
+    git,
+  });
+  assert.equal(passRes.status, "pass");
+  assert.equal(passRes.gates.invariants.status, "pass");
+
+  const failRes = runGates({
+    root,
+    base: "main",
+    only: ["invariants"],
+    run: () => ({ status: 1, stdout: "", stderr: "circular import detected in core/a.ts" }),
+    git,
+  });
+  assert.equal(failRes.status, "fail");
+  assert.equal(failRes.gates.invariants.status, "fail");
+  assert.equal(failRes.gates.invariants.blocking.length, 1);
+  assert.match(failRes.gates.invariants.blocking[0].value, /circular import detected/);
+
+  const unconfigured = fixture({
+    issues: { tool: "eslint", command: "lint", captureStdout: true, ignoreExit: true, report: { path: "out/issues.json", format: "eslint-json" } },
+  });
+  const skippedRes = runGates({
+    root: unconfigured.root,
+    base: "main",
+    only: ["invariants"],
+    run: () => ({ status: 0, stdout: "", stderr: "" }),
+    git,
+  });
+  assert.equal(skippedRes.gates.invariants, undefined);
+});
+
+test("verdictFor flags unavailable gates for human review and nodeProfile detects invariants script", () => {
+  const okWithUnverified = verdictFor({
+    gates: { crap: sample.gates.crap, duplication: sample.gates.duplication },
+  });
+  assert.equal(okWithUnverified.verdict, "GO");
+  assert.deepEqual(okWithUnverified.flags, ["gate unavailable: jscpd"]);
+  assert.equal(okWithUnverified.requiresHumanReview, true);
+
+  const root = mkdtempSync(join(tmpdir(), "playbook-node-inv-"));
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({ scripts: { invariants: "node scripts/check-invariants.mjs" }, devDependencies: { vitest: "1" } }),
+  );
+  const profile = buildProfile("node", root);
+  assert.deepEqual(profile.gates.invariants, { tool: "invariants", command: "npm run invariants" });
+});

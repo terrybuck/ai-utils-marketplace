@@ -33,8 +33,9 @@ import {
 } from "./parsers.mjs";
 
 // Fixed plugin defaults. A change here is a threshold change and the referee must flag it.
-export const THRESHOLDS = { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3 };
-export const GATE_NAMES = ["crap", "mutation", "coverage", "issues", "duplication"];
+export const THRESHOLDS = { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3, invariants: 0 };
+export const GATE_NAMES = ["crap", "mutation", "coverage", "issues", "duplication", "invariants"];
+const OPTIONAL_GATES = new Set(["invariants"]);
 
 const WHOLE_FILE = [[1, Number.MAX_SAFE_INTEGER]];
 const round = (n) => Math.round(n * 100) / 100;
@@ -322,7 +323,44 @@ export function prepare({ root, stateRoot = root, run = runCommand }) {
   return { status: "ok" };
 }
 
+function runExitCodeGate({ gate, def, root, reportDir, run }) {
+  const out = run(def.command, { cwd: root });
+  const combined = `${out.stdout ?? ""}${out.stderr ? `\n${out.stderr}` : ""}`.trim();
+  const reportFile = join(reportDir, gate, `${gate}.log`);
+  mkdirSync(dirname(reportFile), { recursive: true });
+  writeFileSync(reportFile, `${combined}\n`);
+  if (out.status === 0) {
+    return {
+      status: "pass",
+      threshold: THRESHOLDS[gate] ?? 0,
+      blocking: [],
+      legacy: [],
+      commandExit: 0,
+      reports: [reportFile],
+    };
+  }
+  const summaryLine = combined.split(/\r?\n/).find((l) => l.trim()) ?? `command exited ${out.status}`;
+  return {
+    status: "fail",
+    threshold: THRESHOLDS[gate] ?? 0,
+    blocking: [
+      {
+        key: `${def.tool ?? gate}|repo|${gate}`,
+        file: "repo",
+        symbol: gate,
+        line: 1,
+        value: summaryLine.slice(0, 200),
+      },
+    ],
+    legacy: [],
+    reason: summaryLine.slice(0, 200),
+    commandExit: out.status,
+    reports: [reportFile],
+  };
+}
+
 function runOneGate({ gate, def, root, changed, reportDir, run }) {
+  if (!def.report) return runExitCodeGate({ gate, def, root, reportDir, run });
   const pattern = def.report.path;
   for (const old of globFiles(root, pattern)) rmSync(old, { force: true });
   const out = run(def.command, { cwd: root });
@@ -385,8 +423,10 @@ export function runGates({
   const preparation = existsSync(preparationFile) ? readJson(preparationFile) : null;
   for (const gate of only) {
     const def = toolchain?.gates?.[gate];
+    if (!error && !def && OPTIONAL_GATES.has(gate)) continue;
     const availability = state?.gates?.[gate];
-    if (error || !def || !availability?.available) {
+    const isAvailable = OPTIONAL_GATES.has(gate) && def && !availability ? true : availability?.available;
+    if (error || !def || !isAvailable) {
       gates[gate] = {
         status: "unavailable",
         tool: def?.tool ?? gate,
@@ -453,6 +493,9 @@ function detailFor(name, g) {
   if (name === "duplication") {
     return `${g.changedDuplication ?? "n/a"}% of changed lines duplicated (maximum ${g.threshold}%); ${legacy}`;
   }
+  if (name === "invariants") {
+    return g.status === "pass" ? "all architectural invariants passed" : `${g.blocking.length} invariant failure(s): ${g.reason ?? ""}`;
+  }
   return g.reason ?? "";
 }
 
@@ -476,10 +519,23 @@ export function verdictFor(result) {
       : detailFor(name, g) || g.status;
     return { gate: name, tool: g.tool, verdict, reason };
   });
+  const unverified = [];
+  const flags = [];
+  let hasNoGo = false;
+  for (const g of gates) {
+    if (g.verdict === "UNVERIFIED") {
+      unverified.push(g.tool);
+      flags.push(`gate unavailable: ${g.tool}`);
+    } else if (g.verdict === "NO-GO") {
+      hasNoGo = true;
+    }
+  }
   return {
-    verdict: gates.some((g) => g.verdict === "NO-GO") ? "NO-GO" : "GO",
+    verdict: hasNoGo ? "NO-GO" : "GO",
     gates,
-    unverified: gates.filter((g) => g.verdict === "UNVERIFIED").map((g) => g.tool),
+    unverified,
+    flags,
+    requiresHumanReview: flags.length > 0,
   };
 }
 

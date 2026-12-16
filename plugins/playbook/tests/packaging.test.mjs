@@ -59,11 +59,15 @@ test("agents reference files that exist", async () => {
 
 test("role limits keep gate analysis out of the player and split reviews across code and test reviewers", async () => {
   const player = await read("agents/player.agent.md");
-  assert.match(player, /Never compute, read, or analyse CRAP or mutation results/);
-  assert.match(player, /Run it one time only/);
+  assert.match(player, /Never compute scores by hand/);
+  assert.match(player, /at most 2 self-repair passes/);
+  assert.match(player, /Never weaken a test/);
   const referee = await read("agents/referee.agent.md");
   assert.match(referee, /You have 3 attempts/);
   assert.match(referee, /Do not install or check libraries/);
+  assert.match(referee, /Never auto-merge a PR that has Flags/);
+  const coach = await read("agents/coach.agent.md");
+  assert.match(coach, /Do not set `kickoff.model`/);
   assert.match(referee, /code-reviewer.*test-reviewer/);
   assert.doesNotMatch(referee, /Fix mistakes in code and tests yourself/);
   assert.match(referee, /You do not fix code/);
@@ -74,8 +78,6 @@ test("role limits keep gate analysis out of the player and split reviews across 
   const testReviewer = await read("agents/test-reviewer.agent.md");
   assert.match(testReviewer, /TEST_REVIEW_DONE/);
   assert.match(testReviewer, /Do not edit code or tests/);
-  const coach = await read("agents/coach.agent.md");
-  assert.match(coach, /Do not set `kickoff.model`/);
   const enforcer = await read("agents/enforcer.agent.md");
   assert.match(enforcer, /Never weaken a test/);
   assert.match(enforcer, /Never change a threshold/);
@@ -84,6 +86,7 @@ test("role limits keep gate analysis out of the player and split reviews across 
   assert.match(handoff, /CODE_REVIEW_DONE/);
   assert.match(handoff, /TEST_REVIEW_DONE/);
   assert.match(handoff, /ENFORCER_DONE/);
+  assert.match(handoff, /self_repair_passes:/);
   assert.match(handoff, /## Model routing/);
   assert.doesNotMatch(handoff, /kickoff\.model: "/);
 });

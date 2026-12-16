@@ -35,6 +35,7 @@ You work in a new worktree and branch that start from the player branch.
 3. **Read the reports.** Read the result file and the reports. Run `node <plugin>/scripts/gate.mjs verdict`.
    Read the reason for each gate. The blocking items name the exact files, symbols, and lines.
    The player's reports from your kickoff prompt are extra evidence.
+   When `kg_action_id` is set, run `node <plugin>/scripts/kg-bridge.mjs sync-gates --action <kg_action_id>`.
 4. **Delegate review.** Start `code-reviewer` and `test-reviewer` in parallel. Follow "Reviewers" below.
    Wait for `CODE_REVIEW_DONE` and `TEST_REVIEW_DONE`.
    Combine both finding lists for the verdict and the PR body.
@@ -99,9 +100,11 @@ Wait for `ENFORCER_DONE`. Use a new enforcer for each attempt.
 
 ## Flags
 
-Flag any change to a threshold (`scripts/gate.mjs`) or to a toolchain file
-(`.playbook/toolchain.json`). List each one in the PR under "Flags" and in `REFEREE_DONE`.
-Do not make such a change yourself. If the enforcer made one, send it back as `NO-GO`.
+Flag any change to a threshold (`scripts/gate.mjs`) or to a toolchain file (`.playbook/toolchain.json`).
+Also flag any `unavailable` gate or `manual test unavailable` condition.
+List each Flag in the PR under "Flags" and in `REFEREE_DONE`.
+Never auto-merge a PR that has Flags. Leave it open for the human.
+Do not make a threshold or toolchain change yourself. If the enforcer made one, send it back as `NO-GO`.
 
 ## Gate unavailable
 

@@ -5,7 +5,7 @@ import { readJson } from "./common.mjs";
 
 const IGNORED = new Set([".git", "node_modules", "bin", "obj", "StrykerOutput", "TestResults"]);
 const JSCPD_MAJOR = 4;
-const JSCPD_IGNORE = "**/node_modules/**,**/coverage/**,**/reports/**,**/.playbook/**,**/bin/**,**/obj/**,**/TestResults/**";
+const JSCPD_IGNORE = "**/node_modules/**,**/coverage/**,**/reports/**,**/.playbook/**,**/.claude-plugin/**,**/bin/**,**/obj/**,**/TestResults/**";
 const JSCPD_REPORT = ".playbook/local/reports/jscpd/jscpd-report.json";
 const ESLINT_CONFIGS = [
   "eslint.config.js",

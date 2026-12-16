@@ -26,11 +26,33 @@
       "name": "kg",
       "source": "kg",
       "description": "Automatic Knowledge Graph hooks and skills for local and remote sessions: auto-pulls kg brief on session start (with offline snapshot fallback), detects missing/empty graphs and git drift to nudge ingestion, and reminds agents to record progress on commits and session stop.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "hooks": "./hooks/hooks.json",
       "skills": [
         "./skills/knowledge-graph-cli",
         "./skills/kg-ingest"
+      ]
+    },
+    {
+      "name": "review",
+      "source": "review",
+      "description": "Standalone role-based AI code review plugin: Jev per-file attention routing (route mode default), 3 rubric-scoped specialist reviewers (spec, security, test), verifier precision filter, 1-attempt auto-fix loop, and zero-model review-watch polling.",
+      "version": "0.2.0",
+      "agents": [
+        "./agents/spec-reviewer.agent.md",
+        "./agents/security-reviewer.agent.md",
+        "./agents/test-reviewer.agent.md",
+        "./agents/verifier.agent.md"
+      ]
+    },
+    {
+      "name": "code-quality",
+      "source": "code-quality",
+      "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target) and self-documenting code with minimal comments.",
+      "version": "0.1.0",
+      "hooks": "./hooks/hooks.json",
+      "skills": [
+        "./skills/code-quality"
       ]
     }
   ]

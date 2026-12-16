@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
   pull-requests: write
 
 jobs:
@@ -55,17 +56,20 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           BASE_REF: origin/${{ github.event.pull_request.base.ref }}
           MODE_OVERRIDE: ${{ inputs.mode }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          IS_SELF_REPO: ${{ github.repository == 'terrybuck/ai-utils-marketplace' }}
           APPLY_LABELS: ${{ inputs.apply_labels == false && 'false' || 'true' }}
         run: |
-          SCRIPT="plugins/review/scripts/review-triage.mjs"
-          if [ ! -f "$SCRIPT" ]; then
+          if [ "$IS_SELF_REPO" = "true" ]; then
+            SCRIPT="plugins/review/scripts/review-triage.mjs"
+          else
             SCRIPT=".review-plugin-src/plugins/review/scripts/review-triage.mjs"
           fi
-          ARGS=(--base "$BASE_REF" --head HEAD --pr "$PR_NUMBER" --pr-title "$PR_TITLE")
+          ARGS=(--base "$BASE_REF" --head HEAD --pr "$PR_NUMBER")
           if [ -n "$MODE_OVERRIDE" ]; then
             ARGS+=(--mode "$MODE_OVERRIDE")
           fi
-          if [ "$APPLY_LABELS" = "true" ]; then
+          if [ "$APPLY_LABELS" = "true" ] && [ "$SAME_REPO" = "true" ]; then
             ARGS+=(--apply-labels)
           fi
           node "$SCRIPT" "${ARGS[@]}"

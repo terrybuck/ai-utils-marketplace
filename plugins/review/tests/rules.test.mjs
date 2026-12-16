@@ -95,4 +95,8 @@ test("buildDeterministicFocus and rolesFromFocus bucket security, test, spec, an
     "security-reviewer",
     "test-reviewer",
   ]);
+
+  const rulesEdit = classifyDeterministic({ files: [".review/rules.json"], changedLines: 2 });
+  assert.equal(rulesEdit.action, "review");
+  assert.equal(rulesEdit.roles.length, 3);
 });

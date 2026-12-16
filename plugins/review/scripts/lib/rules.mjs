@@ -49,16 +49,18 @@ export function matchesAny(filePath, patterns = []) {
   return patterns.some((pat) => matchGlob(filePath, pat));
 }
 
-export function loadRules(repoRoot = process.cwd(), overlayPath = ".review/rules.json") {
-  const fullPath = join(repoRoot, overlayPath);
-  if (!existsSync(fullPath)) return { ...DEFAULT_RULES };
-  const parsed = JSON.parse(readFileSync(fullPath, "utf8"));
+function mergeUnique(base, extra) {
+  return [...new Set([...base, ...(Array.isArray(extra) ? extra : [])])];
+}
+
+export function parseRulesJson(rawText) {
+  const parsed = JSON.parse(rawText);
   const mode = VALID_MODES.has(parsed.mode) ? parsed.mode : DEFAULT_RULES.mode;
   return {
     mode,
     advisory: typeof parsed.advisory === "boolean" ? parsed.advisory : DEFAULT_RULES.advisory,
     nonCodePatterns: Array.isArray(parsed.nonCodePatterns) ? parsed.nonCodePatterns : DEFAULT_RULES.nonCodePatterns,
-    securityPaths: Array.isArray(parsed.securityPaths) ? parsed.securityPaths : DEFAULT_RULES.securityPaths,
+    securityPaths: mergeUnique(DEFAULT_RULES.securityPaths, parsed.securityPaths),
     testPaths: Array.isArray(parsed.testPaths) ? parsed.testPaths : DEFAULT_RULES.testPaths,
     maxTrivialLines: Number.isFinite(parsed.maxTrivialLines) ? parsed.maxTrivialLines : DEFAULT_RULES.maxTrivialLines,
     skipConfidenceThreshold: Number.isFinite(parsed.skipConfidenceThreshold)
@@ -66,6 +68,12 @@ export function loadRules(repoRoot = process.cwd(), overlayPath = ".review/rules
       : DEFAULT_RULES.skipConfidenceThreshold,
     invariants: Array.isArray(parsed.invariants) ? parsed.invariants : DEFAULT_RULES.invariants,
   };
+}
+
+export function loadRules(repoRoot = process.cwd(), overlayPath = ".review/rules.json") {
+  const fullPath = join(repoRoot, overlayPath);
+  if (!existsSync(fullPath)) return { ...DEFAULT_RULES };
+  return parseRulesJson(readFileSync(fullPath, "utf8"));
 }
 
 export function isNonCodeDiff(files, rules = DEFAULT_RULES) {
@@ -79,10 +87,10 @@ export function buildDeterministicFocus(files, rules = DEFAULT_RULES) {
     const file = normalizePath(raw);
     if (matchesAny(file, rules.nonCodePatterns)) {
       buckets["low-risk"].push(file);
-    } else if (matchesAny(file, rules.securityPaths)) {
-      buckets.security.push(file);
     } else if (matchesAny(file, rules.testPaths)) {
       buckets.test.push(file);
+    } else if (matchesAny(file, rules.securityPaths)) {
+      buckets.security.push(file);
     } else {
       buckets.spec.push(file);
     }
@@ -94,12 +102,23 @@ export function rolesFromFocus(buckets) {
   const roles = [];
   if (buckets.spec.length > 0 || buckets.security.length > 0) roles.push("spec-reviewer");
   if (buckets.security.length > 0 || buckets.spec.length > 0) roles.push("security-reviewer");
-  if (buckets.test.length > 0 || buckets.spec.length > 0) roles.push("test-reviewer");
+  if (buckets.test.length > 0 || buckets.spec.length > 0 || buckets.security.length > 0) roles.push("test-reviewer");
   return roles.length > 0 ? roles : ["spec-reviewer", "security-reviewer", "test-reviewer"];
 }
 
 export function classifyDeterministic({ files = [], changedLines = 0, rules = DEFAULT_RULES }) {
   const normalized = files.map(normalizePath).filter(Boolean);
+  if (normalized.includes(".review/rules.json")) {
+    return {
+      decided: rules.mode === "gate",
+      action: "review",
+      reason: ".review/rules.json modified (fail-closed review)",
+      roles: ["spec-reviewer", "security-reviewer", "test-reviewer"],
+      allFiles: normalized,
+      focusManifest: buildDeterministicFocus(normalized, rules),
+    };
+  }
+
   if (isNonCodeDiff(normalized, rules)) {
     return {
       decided: true,

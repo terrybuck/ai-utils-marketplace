@@ -72,3 +72,23 @@ export function formatTriageMarkdown(result) {
   }
   return `${lines.join("\n")}\n`;
 }
+
+export function ensureLabels(labels, repoArgs, exec) {
+  for (const label of labels || []) {
+    try {
+      exec("gh", ["label", "create", label, "--force", ...repoArgs], { stdio: "ignore" });
+    } catch {
+      // label may already exist or token may lack label-create scope
+    }
+  }
+}
+
+export function fetchPrLabelSet(pr, repoArgs, exec) {
+  try {
+    const raw = exec("gh", ["pr", "view", String(pr), ...repoArgs, "--json", "labels"], { encoding: "utf8" });
+    const parsed = JSON.parse(raw || "{}");
+    return new Set((parsed.labels || []).map((l) => (typeof l === "string" ? l : l.name)));
+  } catch {
+    return new Set();
+  }
+}

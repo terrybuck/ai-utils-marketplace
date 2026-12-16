@@ -15,17 +15,21 @@ test("routeFilesWithJev falls back deterministically when TYPESAFE_API_KEY is mi
 });
 
 test("routeFilesWithJev classifies files into focus buckets while keeping security paths pinned", async () => {
-  const fakeFetch = async () => ({
-    ok: true,
-    json: async () => ({
-      answers: {
-        file_0: { choice: "low-risk" },
-        file_1: { choice: "spec" },
-        file_2: { choice: "test" },
-        file_3: { choice: "unknown-bucket" },
-      },
-    }),
-  });
+  const requests = [];
+  const fakeFetch = async (url, init) => {
+    requests.push({ url, init });
+    return {
+      ok: true,
+      json: async () => ({
+        answers: {
+          file_0: { choice: "low-risk" },
+          file_1: { choice: "spec" },
+          file_2: { choice: "test" },
+          file_3: { choice: "unknown-bucket" },
+        },
+      }),
+    };
+  };
 
   const res = await routeFilesWithJev({
     files: ["src/auth/token.ts", "src/service.ts", "tests/service.test.ts", "src/helper.ts"],
@@ -39,6 +43,11 @@ test("routeFilesWithJev classifies files into focus buckets while keeping securi
   assert.deepEqual(res.focusManifest.security, ["src/auth/token.ts"]);
   assert.deepEqual(res.focusManifest.spec, ["src/service.ts", "src/helper.ts"]);
   assert.deepEqual(res.focusManifest.test, ["tests/service.test.ts"]);
+  assert.deepEqual(res.focusManifest["low-risk"], []);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].init.method, "POST");
+  assert.equal(requests[0].init.redirect, "manual");
+  assert.equal(requests[0].init.headers.Authorization, "Bearer test-key");
 });
 
 test("classifyGateWithJev auto-passes above confidence threshold and fails closed on errors", async () => {

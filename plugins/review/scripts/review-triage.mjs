@@ -2,9 +2,9 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { formatTriageMarkdown, parseFlags, planLabels } from "./lib/cli.mjs";
+import { ensureLabels, fetchPrLabelSet, formatTriageMarkdown, parseFlags, planLabels } from "./lib/cli.mjs";
 import { classifyGateWithJev, routeFilesWithJev } from "./lib/jev.mjs";
-import { classifyDeterministic, loadRules, rolesFromFocus } from "./lib/rules.mjs";
+import { classifyDeterministic, DEFAULT_RULES, loadRules, parseRulesJson } from "./lib/rules.mjs";
 
 function gitDiffFiles(baseRef, headRef, exec = execFileSync) {
   const raw = exec("git", ["diff", "--name-only", `${baseRef}...${headRef}`], { encoding: "utf8" });
@@ -22,6 +22,18 @@ function gitChangedLines(baseRef, headRef, exec = execFileSync) {
     if (Number.isFinite(d)) total += d;
   }
   return total;
+}
+
+export function loadTrustedRules({ baseRef, repoRoot, exec = execFileSync }) {
+  if (baseRef) {
+    try {
+      const raw = exec("git", ["show", `${baseRef}:.review/rules.json`], { encoding: "utf8" });
+      if (raw && raw.trim()) return parseRulesJson(raw);
+    } catch {
+      return { ...DEFAULT_RULES };
+    }
+  }
+  return loadRules(repoRoot);
 }
 
 export async function runTriage({
@@ -48,7 +60,7 @@ export async function runTriage({
     const routed = await routeFilesWithJev({ files: det.allFiles, prTitle, rules, env, fetchImpl });
     source = routed.source;
     focusManifest = routed.focusManifest;
-    roles = rolesFromFocus(focusManifest);
+    roles = ["spec-reviewer", "security-reviewer", "test-reviewer"];
     action = "review";
   } else if (rules.mode === "gate" && !det.decided) {
     const gated = await classifyGateWithJev({
@@ -83,16 +95,12 @@ export async function runTriage({
 
 export function applyPrLabels({ pr, repo, labels, exec = execFileSync }) {
   const repoArgs = repo ? ["--repo", repo] : [];
-  for (const label of labels.add || []) {
-    try {
-      exec("gh", ["label", "create", label, "--force", ...repoArgs], { stdio: "ignore" });
-    } catch {
-      // label may already exist or token may lack label-create scope
-    }
-  }
+  ensureLabels(labels.add, repoArgs, exec);
+  const existing = fetchPrLabelSet(pr, repoArgs, exec);
+  const toRemove = (labels.remove || []).filter((l) => existing.has(l));
   const args = ["pr", "edit", String(pr), ...repoArgs];
   for (const label of labels.add || []) args.push("--add-label", label);
-  for (const label of labels.remove || []) args.push("--remove-label", label);
+  for (const label of toRemove) args.push("--remove-label", label);
   if (args.length > 3 + repoArgs.length) {
     exec("gh", args, { stdio: "ignore" });
   }
@@ -100,25 +108,32 @@ export function applyPrLabels({ pr, repo, labels, exec = execFileSync }) {
 
 export async function runCli(argv, deps = {}) {
   const flags = parseFlags(argv);
+  const env = deps.env ?? process.env;
   const exec = deps.exec ?? execFileSync;
   const baseRef = typeof flags.base === "string" ? flags.base : "origin/main";
   const headRef = typeof flags.head === "string" ? flags.head : "HEAD";
-  const files = typeof flags.files === "string"
+  const usingFilesFlag = typeof flags.files === "string";
+  const files = usingFilesFlag
     ? flags.files.split(",").map((s) => s.trim()).filter(Boolean)
     : gitDiffFiles(baseRef, headRef, exec);
   const changedLines = flags["changed-lines"] != null
     ? Number(flags["changed-lines"]) || 0
-    : typeof flags.files === "string"
+    : usingFilesFlag
       ? 0
       : gitChangedLines(baseRef, headRef, exec);
+
+  const repoRoot = typeof flags.cwd === "string" ? flags.cwd : process.cwd();
+  const rulesOverlay = usingFilesFlag ? loadRules(repoRoot) : loadTrustedRules({ baseRef, repoRoot, exec });
+  const prTitle = typeof flags["pr-title"] === "string" ? flags["pr-title"] : String(env.PR_TITLE || "");
 
   const result = await runTriage({
     files,
     changedLines,
-    prTitle: typeof flags["pr-title"] === "string" ? flags["pr-title"] : "",
-    repoRoot: typeof flags.cwd === "string" ? flags.cwd : process.cwd(),
+    prTitle,
+    repoRoot,
+    rulesOverlay,
     modeOverride: typeof flags.mode === "string" ? flags.mode : undefined,
-    env: deps.env ?? process.env,
+    env,
     fetchImpl: deps.fetchImpl ?? fetch,
   });
 
@@ -133,7 +148,7 @@ export async function runCli(argv, deps = {}) {
 
   const summaryPath = typeof flags["summary-file"] === "string"
     ? flags["summary-file"]
-    : (deps.env ?? process.env).GITHUB_STEP_SUMMARY;
+    : env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
     appendFileSync(summaryPath, result.markdown, "utf8");
   }

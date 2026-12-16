@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseFlags } from "./lib/cli.mjs";
+import { ensureLabels, fetchPrLabelSet, parseFlags } from "./lib/cli.mjs";
 
 export const PRECISION_THRESHOLD = 0.7;
 
@@ -56,30 +56,24 @@ export function pollPendingPrs({ repo, limit = 20, exec = execFileSync } = {}) {
 }
 
 export function claimPr({ pr, repo, exec = execFileSync }) {
-  const args = ["pr", "edit", String(pr), "--add-label", "review:in-progress"];
-  if (repo) args.push("--repo", repo);
-  exec("gh", args, { stdio: "ignore" });
+  const repoArgs = repo ? ["--repo", repo] : [];
+  ensureLabels(["review:in-progress"], repoArgs, exec);
+  exec("gh", ["pr", "edit", String(pr), "--add-label", "review:in-progress", ...repoArgs], { stdio: "ignore" });
   return { claimed: Number(pr), label: "review:in-progress" };
 }
 
 export function completePr({ pr, verdict, repo, retryAttempted = false, exec = execFileSync }) {
+  const repoArgs = repo ? ["--repo", repo] : [];
   const finalLabel = verdict === "pass" ? "review:pass" : "review:changes-requested";
   const removeLabel = verdict === "pass" ? "review:changes-requested" : "review:pass";
-  const args = [
-    "pr",
-    "edit",
-    String(pr),
-    "--add-label",
-    finalLabel,
-    "--remove-label",
-    "review:needed",
-    "--remove-label",
-    "review:in-progress",
-    "--remove-label",
-    removeLabel,
-  ];
-  if (retryAttempted) args.push("--add-label", "retry:attempted");
-  if (repo) args.push("--repo", repo);
+  const toAdd = retryAttempted ? [finalLabel, "retry:attempted"] : [finalLabel];
+  ensureLabels(toAdd, repoArgs, exec);
+
+  const existing = fetchPrLabelSet(pr, repoArgs, exec);
+  const toRemove = ["review:needed", "review:in-progress", removeLabel].filter((l) => existing.has(l));
+  const args = ["pr", "edit", String(pr), ...repoArgs];
+  for (const label of toAdd) args.push("--add-label", label);
+  for (const label of toRemove) args.push("--remove-label", label);
   exec("gh", args, { stdio: "ignore" });
   return { completed: Number(pr), verdict, label: finalLabel };
 }

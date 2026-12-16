@@ -42,20 +42,28 @@ test("parseFlags, planLabels, and formatTriageMarkdown handle pass and review de
   assert.match(md, /`src\/a\.ts`/);
 });
 
-test("runTriage and runTriageCli execute route mode, gate mode, label apply, and summary output", async () => {
+test("runTriage and runTriageCli execute git-diff path, trusted base rules, label apply, and summary output", async () => {
   const dir = mkdtempSync(join(tmpdir(), "review-triage-"));
   try {
     const summaryFile = join(dir, "summary.md");
     const calls = [];
     const fakeExec = (cmd, args) => {
       calls.push([cmd, args]);
+      if (cmd === "git" && args[1] === "--name-only") return "src/core.ts\nREADME.md\n";
+      if (cmd === "git" && args[1] === "--numstat") return "10\t2\tsrc/core.ts\n-\t-\timg.png\n";
+      if (cmd === "git" && args[0] === "show") return JSON.stringify({ mode: "route", invariants: ["inv1"] });
+      if (cmd === "gh" && args[0] === "pr" && args[1] === "view") {
+        return JSON.stringify({ labels: [{ name: "review:pass" }] });
+      }
       return "";
     };
 
     const res = await runTriageCli(
       [
-        "--files",
-        "src/core.ts,README.md",
+        "--base",
+        "origin/main",
+        "--head",
+        "HEAD",
         "--pr",
         "7",
         "--repo",
@@ -64,12 +72,18 @@ test("runTriage and runTriageCli execute route mode, gate mode, label apply, and
         "--summary-file",
         summaryFile,
       ],
-      { env: {}, exec: fakeExec },
+      { env: { PR_TITLE: "--files=README.md" }, exec: fakeExec },
     );
 
     assert.equal(res.mode, "route");
     assert.equal(res.action, "review");
-    assert.ok(calls.some(([cmd, args]) => cmd === "gh" && args[0] === "pr" && args[1] === "edit"));
+    assert.deepEqual(res.allFiles, ["src/core.ts", "README.md"]);
+    assert.deepEqual(res.invariants, ["inv1"]);
+    const editCall = calls.find(([cmd, args]) => cmd === "gh" && args[0] === "pr" && args[1] === "edit");
+    assert.ok(editCall);
+    assert.ok(editCall[1].includes("--add-label") && editCall[1].includes("review:needed"));
+    assert.ok(editCall[1].includes("--remove-label") && editCall[1].includes("review:pass"));
+    assert.ok(!editCall[1].includes("review:changes-requested"));
     assert.match(readFileSync(summaryFile, "utf8"), /Role-Based Review Triage/);
 
     const gatePass = await runTriage({
@@ -90,7 +104,9 @@ test("runTriage and runTriageCli execute route mode, gate mode, label apply, and
     });
     assert.equal(gatePass.action, "pass");
 
-    applyPrLabels({ pr: 9, labels: { add: ["review:pass"], remove: [] }, exec: fakeExec });
+    calls.length = 0;
+    applyPrLabels({ pr: 9, repo: "o/r", labels: { add: ["review:pass"], remove: ["review:needed"] }, exec: fakeExec });
+    assert.ok(calls.some(([c, a]) => c === "gh" && a[0] === "pr" && a[1] === "edit" && a[2] === "9"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -112,16 +128,37 @@ test("review-watch selects pending PRs, claims, completes, and tracks precision 
   const calls = [];
   const fakeExec = (cmd, args) => {
     calls.push([cmd, args]);
-    if (args[1] === "list") return JSON.stringify([{ number: 4, title: "P4", url: "u4", headRefName: "b4", labels: [{ name: "review:needed" }] }]);
+    if (args[0] === "pr" && args[1] === "list") {
+      return JSON.stringify([{ number: 4, title: "P4", url: "u4", headRefName: "b4", labels: [{ name: "review:needed" }] }]);
+    }
+    if (args[0] === "pr" && args[1] === "view") {
+      return JSON.stringify({ labels: [{ name: "review:needed" }, { name: "review:in-progress" }] });
+    }
     return "";
   };
 
   assert.equal(claimPr({ pr: 4, repo: "o/r", exec: fakeExec }).claimed, 4);
+  assert.ok(calls.some(([c, a]) => c === "gh" && a[0] === "pr" && a[1] === "edit" && a.includes("review:in-progress")));
+
+  calls.length = 0;
   assert.equal(completePr({ pr: 4, verdict: "pass", retryAttempted: true, exec: fakeExec }).label, "review:pass");
+  const completeEdit = calls.find(([c, a]) => c === "gh" && a[0] === "pr" && a[1] === "edit");
+  assert.ok(completeEdit);
+  assert.ok(completeEdit[1].includes("review:pass") && completeEdit[1].includes("retry:attempted"));
+  assert.ok(completeEdit[1].includes("--remove-label") && completeEdit[1].includes("review:needed"));
+  assert.ok(!completeEdit[1].includes("review:changes-requested"));
+
+  const claimCli = runWatchCli(["--claim", "4", "--repo", "o/r"], { exec: fakeExec });
+  assert.equal(claimCli.exitCode, 0);
+  const completeCli = runWatchCli(["--complete", "4", "--verdict", "changes-requested"], { exec: fakeExec });
+  assert.equal(completeCli.output.label, "review:changes-requested");
 
   const pollFail = runWatchCli(["--fail-if-pending"], { exec: fakeExec });
   assert.equal(pollFail.exitCode, 1);
   assert.equal(pollFail.output.count, 1);
+
+  const pollZero = runWatchCli(["--fail-if-pending"], { exec: () => "[]" });
+  assert.equal(pollZero.exitCode, 0);
 
   const dir = mkdtempSync(join(tmpdir(), "review-metrics-"));
   try {

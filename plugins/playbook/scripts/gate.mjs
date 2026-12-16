@@ -519,10 +519,19 @@ export function verdictFor(result) {
       : detailFor(name, g) || g.status;
     return { gate: name, tool: g.tool, verdict, reason };
   });
-  const unverified = gates.filter((g) => g.verdict === "UNVERIFIED").map((g) => g.tool);
-  const flags = unverified.map((tool) => `gate unavailable: ${tool}`);
+  const unverified = [];
+  const flags = [];
+  let hasNoGo = false;
+  for (const g of gates) {
+    if (g.verdict === "UNVERIFIED") {
+      unverified.push(g.tool);
+      flags.push(`gate unavailable: ${g.tool}`);
+    } else if (g.verdict === "NO-GO") {
+      hasNoGo = true;
+    }
+  }
   return {
-    verdict: gates.some((g) => g.verdict === "NO-GO") ? "NO-GO" : "GO",
+    verdict: hasNoGo ? "NO-GO" : "GO",
     gates,
     unverified,
     flags,

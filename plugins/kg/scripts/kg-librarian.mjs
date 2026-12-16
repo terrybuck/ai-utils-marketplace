@@ -147,7 +147,7 @@ export async function runLibrarian({
   };
 }
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const flags = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -155,26 +155,32 @@ function parseCliArgs(argv) {
     const eq = arg.indexOf("=");
     if (eq !== -1) {
       flags[arg.slice(2, eq)] = arg.slice(eq + 1);
-    } else if (argv[i + 1] && !argv[i + 1].startsWith("--")) {
-      flags[arg.slice(2)] = argv[++i];
-    } else {
-      flags[arg.slice(2)] = true;
+      continue;
     }
+    const next = argv[i + 1];
+    flags[arg.slice(2)] = next && !next.startsWith("--") ? argv[++i] : true;
   }
   return flags;
 }
 
-async function main() {
-  const flags = parseCliArgs(process.argv.slice(2));
-  const report = await runLibrarian({
-    base: typeof flags.base === "string" ? flags.base : "HEAD~1",
-    head: typeof flags.head === "string" ? flags.head : "HEAD",
-    gateStatus: typeof flags["gate-status"] === "string" ? flags["gate-status"] : undefined,
-    gateSummary: typeof flags["gate-summary"] === "string" ? flags["gate-summary"] : undefined,
-    graph: typeof flags.graph === "string" ? flags.graph : undefined,
-    jevUrl: typeof flags["jev-url"] === "string" ? flags["jev-url"] : undefined,
+function asString(value, fallback) {
+  return typeof value === "string" ? value : fallback;
+}
+
+export async function runCli(argv, run = runLibrarian) {
+  const flags = parseCliArgs(argv);
+  return run({
+    base: asString(flags.base, "HEAD~1"),
+    head: asString(flags.head, "HEAD"),
+    gateStatus: asString(flags["gate-status"], undefined),
+    gateSummary: asString(flags["gate-summary"], undefined),
+    graph: asString(flags.graph, undefined),
+    jevUrl: asString(flags["jev-url"], undefined),
   });
-  console.log(JSON.stringify(report));
+}
+
+async function main() {
+  console.log(JSON.stringify(await runCli(process.argv.slice(2))));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

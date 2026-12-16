@@ -96,40 +96,45 @@ export function syncGateResult({
   return { ok: true, offline: false, synced: actions.length > 0, verdict: verdict.verdict, actions };
 }
 
-function main() {
-  const { positional, flags } = parseArgs(process.argv.slice(2));
+function flagString(flags, key) {
+  return typeof flags[key] === "string" ? flags[key] : undefined;
+}
+
+export function runCli(argv, deps = {}) {
+  const { positional, flags } = parseArgs(argv);
   const command = positional[0];
-  const root = repoRoot(process.cwd());
-  const stateRoot = primaryRoot(process.cwd());
+  const cwd = deps.cwd ?? process.cwd();
+  const root = deps.root ?? repoRoot(cwd);
+  const stateRoot = deps.stateRoot ?? primaryRoot(cwd);
+  const hydrate = deps.hydrateContext ?? hydrateContext;
+  const sync = deps.syncGateResult ?? syncGateResult;
 
   if (command === "hydrate") {
-    const out = hydrateContext({
-      actionId: typeof flags.action === "string" ? flags.action : undefined,
-      query: typeof flags.query === "string" ? flags.query : undefined,
-      cwd: root,
-    });
-    console.log(JSON.stringify(out));
-    process.exit(0);
+    return { exitCode: 0, output: hydrate({ actionId: flagString(flags, "action"), query: flagString(flags, "query"), cwd: root }) };
   }
 
   if (command === "sync-gates") {
-    const file = typeof flags.result === "string" ? flags.result : resultPathFor({ root, stateRoot });
+    const file = flagString(flags, "result") ?? resultPathFor({ root, stateRoot });
     if (!existsSync(file)) {
-      console.log(JSON.stringify({ ok: false, synced: false, reason: "gate-result.json not found" }));
-      process.exit(0);
+      return { exitCode: 0, output: { ok: false, synced: false, reason: "gate-result.json not found" } };
     }
-    const out = syncGateResult({
-      result: readJson(file),
-      actionId: typeof flags.action === "string" ? flags.action : undefined,
-      artifactId: typeof flags.artifact === "string" ? flags.artifact : undefined,
-      cwd: root,
-    });
-    console.log(JSON.stringify(out));
-    process.exit(0);
+    return {
+      exitCode: 0,
+      output: sync({ result: readJson(file), actionId: flagString(flags, "action"), artifactId: flagString(flags, "artifact"), cwd: root }),
+    };
   }
 
-  console.error("Usage: kg-bridge.mjs hydrate --action <id> [--query <text>] | sync-gates [--action <id>] [--artifact <id>]");
-  process.exit(2);
+  return {
+    exitCode: 2,
+    error: "Usage: kg-bridge.mjs hydrate --action <id> [--query <text>] | sync-gates [--action <id>] [--artifact <id>]",
+  };
+}
+
+function main() {
+  const res = runCli(process.argv.slice(2));
+  if (res.error) console.error(res.error);
+  else console.log(JSON.stringify(res.output));
+  process.exit(res.exitCode);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();

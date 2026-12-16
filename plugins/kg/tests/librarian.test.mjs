@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   artifactIdForPath,
   extractChangedFiles,
+  parseCliArgs,
+  runCli,
   runLibrarian,
   syncArtifactsDeterministic,
   triageDiffWithJev,
@@ -78,4 +80,22 @@ test("runLibrarian orchestrates deterministic sync and Jev triage end to end", a
   assert.equal(report.syncedCount, 1);
   assert.equal(report.triage.mode, "jev_sidecar");
   assert.deepEqual(report.triage.impacted_node_ids, ["dec:1"]);
+});
+
+test("parseCliArgs and runCli parse flags and invoke runLibrarian", async () => {
+  assert.deepEqual(parseCliArgs(["ignored", "--base=main", "--head", "HEAD", "--dry-run"]), {
+    base: "main",
+    head: "HEAD",
+    "dry-run": true,
+  });
+
+  let received = null;
+  const out = await runCli(["--base", "origin/main", "--gate-status", "pass"], async (opts) => {
+    received = opts;
+    return { ok: true };
+  });
+  assert.deepEqual(out, { ok: true });
+  assert.equal(received.base, "origin/main");
+  assert.equal(received.head, "HEAD");
+  assert.equal(received.gateStatus, "pass");
 });

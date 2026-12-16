@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hydrateContext, syncGateResult } from "../scripts/kg-bridge.mjs";
+import { hydrateContext, runCli, syncGateResult } from "../scripts/kg-bridge.mjs";
 
 test("hydrateContext pulls kg context and optional kg relevant query", () => {
   const calls = [];
@@ -68,4 +68,25 @@ test("syncGateResult degrades cleanly when kg is offline", () => {
   });
   assert.equal(res.ok, false);
   assert.equal(res.offline, true);
+});
+
+test("runCli dispatches hydrate, missing sync-gates file, and usage errors", () => {
+  const h = runCli(["hydrate", "--action", "act:1", "--query", "q"], {
+    root: "/tmp",
+    stateRoot: "/tmp",
+    hydrateContext: (opts) => ({ ok: true, opts }),
+  });
+  assert.equal(h.exitCode, 0);
+  assert.equal(h.output.opts.actionId, "act:1");
+
+  const missing = runCli(["sync-gates", "--result", "/nonexistent/gate-result.json"], {
+    root: "/tmp",
+    stateRoot: "/tmp",
+  });
+  assert.equal(missing.exitCode, 0);
+  assert.equal(missing.output.synced, false);
+
+  const bad = runCli(["unknown"], { root: "/tmp", stateRoot: "/tmp" });
+  assert.equal(bad.exitCode, 2);
+  assert.match(bad.error, /Usage:/);
 });

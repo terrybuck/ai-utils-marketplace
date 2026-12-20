@@ -66,6 +66,11 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 
 - **Claude Code:** Load `hooks/hooks.json` automatically after marketplace install.
 - **Copilot CLI:** Copy `hooks/copilot-hooks.json` into `.github/hooks/` or `~/.copilot/hooks/`. Point `PLUGIN_ROOT` to the installed plugin directory.
+- **Antigravity:** Clone this repository, then run `agy plugin install <path>\plugins\kg`. Antigravity cannot install from this marketplace file, because it needs archive sources. This install path was checked with `agy plugin validate` only. It was not run as a real install. Antigravity loads the `hooks.json` file at the plugin root. The hooks are `SessionStart`, `PreInvocation`, `PostToolUse`, and `Stop`.
+  - Antigravity does not set `CLAUDE_ENV_FILE`. The hooks do not export `KG_URL`, `KG_ACTOR`, or the bootstrapped `kg` path to the agent shell. Set `KG_URL` in the environment before you start Antigravity.
+  - Antigravity `PostToolUse` cannot add context. The hook queues the nudge, and `PreInvocation` delivers it before the next model call.
+  - `Stop` asks the agent to continue once. It does nothing when the turn was cancelled or is already a continuation.
+  - Check the package with `agy plugin validate plugins/kg`. The validator warns that `plugin.json` has an unknown `hooks` field. Claude Code and Copilot use that field, so keep it.
 
 ## Tests
 

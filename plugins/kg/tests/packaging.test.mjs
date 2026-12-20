@@ -17,7 +17,9 @@ test("plugin.json lists existing hooks and skills and .claude-plugin/plugin.json
     assert.ok(existsSync(new URL(`${skillDir}/SKILL.md`, root)), `${skillDir}/SKILL.md`);
   }
   const claudeManifest = await readJson(".claude-plugin/plugin.json");
-  assert.deepEqual(claudeManifest, pluginJson);
+  const { displayName, suggestedPrompts, ...shared } = pluginJson;
+  assert.ok(displayName && suggestedPrompts.length > 0, "Antigravity fields");
+  assert.deepEqual(claudeManifest, shared);
 });
 
 test("marketplace entry matches plugin.json", async () => {
@@ -45,6 +47,24 @@ test("hooks/hooks.json follows Claude Code plugin schema without unknown keys", 
         assert.match(h.command, /"\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/kg-hook\.mjs"/);
       }
     }
+  }
+});
+
+test("hooks.json follows the Antigravity native schema and maps to existing scripts", async () => {
+  const doc = await readJson("hooks.json");
+  assert.deepEqual(Object.keys(doc), ["kg"]);
+  assert.deepEqual(Object.keys(doc.kg), ["SessionStart", "PreInvocation", "PostToolUse", "Stop"]);
+  const matcher = doc.kg.PostToolUse[0].matcher.split("|");
+  assert.ok(matcher.includes("run_command") && matcher.includes("write_to_file"));
+  const commands = [
+    doc.kg.SessionStart[0],
+    doc.kg.PreInvocation[0],
+    ...doc.kg.PostToolUse[0].hooks,
+    doc.kg.Stop[0],
+  ];
+  for (const h of commands) {
+    assert.match(h.command, /^node \.\/scripts\/kg-hook\.mjs --event \w+$/);
+    assert.ok(existsSync(new URL("scripts/kg-hook.mjs", root)));
   }
 });
 

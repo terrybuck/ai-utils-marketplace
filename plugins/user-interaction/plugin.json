@@ -1,0 +1,21 @@
+{
+  "name": "user-interaction",
+  "description": "Skills for agent-to-user interaction: check claims in the prompt against evidence, ask when a request is not clear, and present options with pros, cons, and preference percentages.",
+  "version": "0.1.0",
+  "author": {
+    "name": "terry.buck"
+  },
+  "license": "MIT",
+  "keywords": [
+    "user-interaction",
+    "skills",
+    "clarification",
+    "decision-making",
+    "simplified-technical-english"
+  ],
+  "skills": [
+    "./skills/humans_are_dumb",
+    "./skills/I_make_no_assumptions",
+    "./skills/presenting-options"
+  ]
+}

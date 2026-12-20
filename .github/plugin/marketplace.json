@@ -2,7 +2,7 @@
   "name": "ai-utils-marketplace",
   "metadata": {
     "description": "AI utils marketplace",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "pluginRoot": "./plugins"
   },
   "owner": {
@@ -56,6 +56,17 @@
       "hooks": "./hooks/hooks.json",
       "skills": [
         "./skills/code-quality"
+      ]
+    },
+    {
+      "name": "user-interaction",
+      "source": "user-interaction",
+      "description": "Skills for agent-to-user interaction: check claims in the prompt against evidence, ask when a request is not clear, and present options with pros, cons, and preference percentages.",
+      "version": "0.1.0",
+      "skills": [
+        "./skills/humans_are_dumb",
+        "./skills/I_make_no_assumptions",
+        "./skills/presenting-options"
       ]
     }
   ]

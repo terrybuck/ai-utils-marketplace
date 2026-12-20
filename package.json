@@ -1,9 +1,9 @@
 {
   "name": "ai-utils-marketplace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "AI plugins marketplace (playbook, kg, review, code-quality) with automated quality gates",
+  "description": "AI plugins marketplace (playbook, kg, review, code-quality, user-interaction) with automated quality gates",
   "scripts": {
     "test": "node --test \"plugins/*/tests/*.test.mjs\" \"skills/*/tests/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
     "lint": "eslint .",

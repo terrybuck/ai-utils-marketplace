@@ -1,7 +1,7 @@
 {
   "name": "playbook",
   "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee   verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures.",
-    "version": "0.3.0-beta",
+    "version": "0.4.0-beta",
   "author": {
     "name": "terry.buck"
   },

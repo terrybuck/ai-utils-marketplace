@@ -5,8 +5,9 @@
   "type": "module",
   "description": "AI plugins marketplace (playbook, kg, review, code-quality) with automated quality gates",
   "scripts": {
-    "test": "node --test \"plugins/*/tests/*.test.mjs\" \"skills/*/tests/*.test.mjs\"",
+    "test": "node --test \"plugins/*/tests/*.test.mjs\" \"skills/*/tests/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
     "lint": "eslint .",
+        "version-gate": "node scripts/version-gate.mjs",
     "gates": "node plugins/playbook/scripts/gate.mjs run --base main",
     "gates:verdict": "node plugins/playbook/scripts/gate.mjs verdict",
     "gates:summary": "node plugins/playbook/scripts/gate.mjs summary"
@@ -17,6 +18,7 @@
   "crap": {
     "sourceGlob": [
       "plugins/*/scripts/**/*.mjs",
+      "scripts/*.mjs",
       "!**/*.test.*"
     ]
   },

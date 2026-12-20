@@ -323,18 +323,18 @@ test("Antigravity: Stop asks to continue once, and skips aborted or continued tu
   }
 });
 
+function queueAdrNudge(base, opts, path) {
+  runHook("SessionStart", base, opts);
+  runHook("PostToolUse", { ...base, toolCall: { name: "write_file", args: { Path: path } } }, opts);
+}
+
 test("Antigravity: nudges queue per conversationId and write_file with Path is detected", () => {
   const dir = setupNudgeRepo("kg-hook-agy-wf-");
   const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
   const base = { conversationId: "agy-wf", workspacePaths: [dir] };
   const opts = { cwd: tmpdir(), env };
   try {
-    runHook("SessionStart", base, opts);
-    runHook(
-      "PostToolUse",
-      { ...base, toolCall: { name: "write_file", args: { Path: "docs/adr/0002-y.md" } } },
-      opts,
-    );
+    queueAdrNudge(base, opts, "docs/adr/0002-y.md");
     const other = { ...base, conversationId: "agy-other" };
     assert.equal(runHook("PreInvocation", { ...other, invocationNum: 1 }, opts), null);
     const out = runHook("PreInvocation", { ...base, invocationNum: 1 }, opts);
@@ -370,12 +370,7 @@ test("Antigravity: .kgignore silences a queued nudge", () => {
   const base = { conversationId: "agy-5", workspacePaths: [dir] };
   const opts = { cwd: tmpdir(), env };
   try {
-    runHook("SessionStart", base, opts);
-    runHook(
-      "PostToolUse",
-      { ...base, toolCall: { name: "write_file", args: { Path: "docs/adr/0003-z.md" } } },
-      opts,
-    );
+    queueAdrNudge(base, opts, "docs/adr/0003-z.md");
     writeFileSync(join(dir, ".kgignore"), "");
     assert.equal(runHook("PreInvocation", { ...base, invocationNum: 1 }, opts), null);
   } finally {

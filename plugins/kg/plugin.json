@@ -1,7 +1,8 @@
 {
   "name": "kg",
+  "displayName": "Knowledge Graph",
   "description": "Automatic Knowledge Graph hooks and skills for local and remote sessions: auto-pulls kg brief on session start (with offline snapshot fallback), detects missing/empty graphs and git drift to nudge ingestion, and reminds agents to record progress on commits and session stop.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "terry.buck"
   },
@@ -13,6 +14,11 @@
     "kg",
     "memory",
     "context"
+  ],
+  "suggestedPrompts": [
+    "Run kg sync and summarize active work from the Knowledge Graph",
+    "Ingest recent repo changes into the Knowledge Graph",
+    "Record our latest architectural decision in the Knowledge Graph"
   ],
   "hooks": "./hooks/hooks.json",
   "skills": [

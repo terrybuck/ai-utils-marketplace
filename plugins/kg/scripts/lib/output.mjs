@@ -9,6 +9,19 @@ export function formatHookOutput({
   blockReason = null,
   harness = "claude",
 }) {
+  if (harness === "antigravity") {
+    if (event === "Stop") {
+      const reason = blockReason || systemMessage || context;
+      return reason ? JSON.stringify({ decision: "continue", reason }) : null;
+    }
+    if (event === "SessionStart" || event === "PreInvocation") {
+      const msg = context || systemMessage;
+      return msg ? JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: msg } }] }) : null;
+    }
+    // Antigravity PostToolUse only accepts overwriteResult; nudges are queued for PreInvocation.
+    return null;
+  }
+
   if (blockReason && event === "Stop") {
     return JSON.stringify({ decision: "block", reason: blockReason });
   }
@@ -46,21 +59,23 @@ export function formatHookOutput({
 }
 
 /**
- * Detect whether the incoming stdin payload came from Claude Code or Copilot CLI.
+ * Detect whether the incoming stdin payload came from Claude Code, Copilot CLI, or Antigravity.
  */
 export function detectHarness(payload = {}) {
+  if (payload.conversationId || payload.workspacePaths || payload.artifactDirectoryPath) return "antigravity";
   if (payload.sessionId && !payload.session_id) return "copilot";
   if (payload.hookEventName && !payload.hook_event_name) return "copilot";
   return "claude";
 }
 
 /**
- * Normalize event names across Claude Code (PascalCase) and Copilot CLI (camelCase).
+ * Normalize event names across Claude Code (PascalCase), Copilot CLI (camelCase), and Antigravity.
  */
 export function normalizeEventName(raw) {
   const s = String(raw || "").trim();
   const map = {
     sessionstart: "SessionStart",
+    preinvocation: "PreInvocation",
     posttooluse: "PostToolUse",
     stop: "Stop",
     agentstop: "Stop",

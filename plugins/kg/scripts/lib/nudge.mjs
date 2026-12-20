@@ -8,7 +8,19 @@ const ADR_PATH_RE = /(^|\/)adrs?\/|adr[-_]\d+/i;
 const ADR_ISSUE_RE = /\bgh\s+issue\s+create\b/;
 const DIRECTION_RE =
   /\b(change (of )?(direction|plan|course)|new (direction|approach|plan)|pivot(ing)?|scrap (that|this|it)|start over|rip out|abandon)\b/i;
-const FILE_WRITE_TOOLS = new Set(["create", "edit", "write", "multiedit", "apply_patch", "str_replace_editor"]);
+const FILE_WRITE_TOOLS = new Set([
+  "create",
+  "edit",
+  "write",
+  "multiedit",
+  "apply_patch",
+  "str_replace_editor",
+  "write_file",
+  "edit_file",
+  "write_to_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+]);
 const SHELL_TOOLS = new Set(["bash", "shell", "powershell", "run_command", "terminal"]);
 const STRONG_REASONS = new Set(["grilling", "adr"]);
 
@@ -62,7 +74,9 @@ function toInputObject(toolInput) {
 }
 
 function writtenPaths(input) {
-  const paths = [input.path, input.file_path, input.filePath].filter((p) => typeof p === "string");
+  const paths = [input.path, input.Path, input.file_path, input.filePath, input.TargetFile, input.target_file].filter(
+    (p) => typeof p === "string",
+  );
   const patch = [input.text, input.input, input.patch].find((p) => typeof p === "string") || "";
   for (const m of patch.matchAll(/^\*\*\* (?:Add|Update) File:\s*(.+)$/gm)) paths.push(m[1].trim());
   return paths.map((p) => p.replace(/\\/g, "/"));
@@ -83,7 +97,7 @@ export function detectToolSignals(toolName, toolInput) {
     signals.push("adr");
   }
   if (SHELL_TOOLS.has(name)) {
-    const cmd = String(input.command || input.cmd || input.text || "");
+    const cmd = String(input.command || input.CommandLine || input.cmd || input.text || "");
     if (ADR_ISSUE_RE.test(cmd) && /\badr\b/i.test(cmd)) signals.push("adr");
     if (COMMIT_OR_PR_RE.test(cmd)) signals.push("commit");
   }

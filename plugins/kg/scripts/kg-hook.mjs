@@ -149,6 +149,12 @@ function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env }) {
   return offline || `[KG offline: ${graphName}] Server unreachable at ${conn.url} and no .kg/snapshot.json found.`;
 }
 
+const ACTOR_BY_HARNESS = {
+  antigravity: "agent:antigravity",
+  copilot: "agent:copilot",
+  claude: "agent:claude",
+};
+
 async function handleSessionStart({ cwd, sessionId, harness, env }) {
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored) return null;
@@ -164,7 +170,7 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
       envFile: env.CLAUDE_ENV_FILE,
       url: conn.url,
       kgBin,
-      actor: harness === "copilot" ? "agent:copilot" : "agent:claude",
+      actor: ACTOR_BY_HARNESS[harness] || "agent:claude",
     });
   }
 
@@ -287,9 +293,38 @@ function handleUserPromptSubmit({ cwd, payload, sessionId, env }) {
   return null;
 }
 
+// Antigravity cannot inject context after a tool call, so nudges wait in session state for the next PreInvocation.
+function handlePreInvocation({ cwd, payload, sessionId, harness, env }) {
+  const workspace = findKgWorkspace(cwd);
+  if (workspace.ignored || !workspace.kgDir) return null;
+
+  let state = readSessionState(sessionId, workspace.root, env);
+  let stateChanged = false;
+
+  if (payload.invocationNum === 0 && typeof payload.lastUserInput === "string") {
+    const signals = [];
+    if (detectPromptSignal(payload.lastUserInput)) signals.push("direction");
+    if (/\/grill-me\b|domain-modeling/i.test(payload.lastUserInput)) signals.push("grilling");
+    if (signals.length > 0) {
+      state = recordSignals(state, signals, Date.now());
+      stateChanged = true;
+    }
+  }
+
+  const { pendingNudge: pending = null, ...rest } = state;
+  if (pending) {
+    state = rest;
+    stateChanged = true;
+  }
+
+  if (stateChanged) writeSessionState(sessionId, workspace.root, state, env);
+  if (!pending) return null;
+  return formatHookOutput({ event: "PreInvocation", context: pending, harness });
+}
+
 async function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
-  const toolName = String(payload.tool_name || payload.toolName || "").toLowerCase();
-  const toolInput = payload.tool_input || payload.toolArgs || {};
+  const toolName = String(payload.tool_name || payload.toolName || payload.toolCall?.name || "").toLowerCase();
+  const toolInput = payload.tool_input || payload.toolArgs || payload.toolCall?.args || {};
 
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored || !workspace.kgDir) return null;
@@ -321,11 +356,21 @@ async function handlePostToolUse({ cwd, payload, sessionId, harness, env }) {
   if (nudge) sections.push(nudge);
 
   if (sections.length === 0) return null;
-  return formatHookOutput({ event: "PostToolUse", context: sections.join("\n\n"), harness });
+  const message = sections.join("\n\n");
+  if (harness === "antigravity") {
+    const latest = readSessionState(sessionId, workspace.root, env);
+    const pendingNudge = latest.pendingNudge ? `${latest.pendingNudge}\n\n${message}` : message;
+    writeSessionState(sessionId, workspace.root, { ...latest, pendingNudge }, env);
+    return null;
+  }
+  return formatHookOutput({ event: "PostToolUse", context: message, harness });
 }
 
 async function handleStop({ cwd, payload, sessionId, harness, env }) {
-  if (payload?.stop_hook_active || payload?.stopHookActive) return null;
+  if (payload?.stop_hook_active || payload?.stopHookActive || payload?.continuationActive) return null;
+  if (harness === "antigravity" && payload?.terminationReason && payload.terminationReason !== "NO_TOOL_CALL") {
+    return null;
+  }
 
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored || !workspace.kgDir) return null;
@@ -360,12 +405,18 @@ async function main() {
   const payload = await readStdinJson();
   const harness = detectHarness(payload);
   const event = normalizeEventName(args.event || payload.hook_event_name || payload.hookEventName || payload.event);
-  const cwd = payload.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const sessionId = payload.session_id || payload.sessionId || "";
+  const cwd =
+    payload.cwd ||
+    (Array.isArray(payload.workspacePaths) && payload.workspacePaths[0]) ||
+    process.env.CLAUDE_PROJECT_DIR ||
+    process.cwd();
+  const sessionId = payload.session_id || payload.sessionId || payload.conversationId || "";
 
   let output = null;
   if (event === "SessionStart") {
     output = await handleSessionStart({ cwd, sessionId, harness, env: process.env });
+  } else if (event === "PreInvocation") {
+    output = handlePreInvocation({ cwd, payload, sessionId, harness, env: process.env });
   } else if (event === "UserPromptSubmit") {
     output = handleUserPromptSubmit({ cwd, payload, sessionId, env: process.env });
   } else if (event === "PostToolUse") {

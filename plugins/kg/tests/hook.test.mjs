@@ -260,6 +260,91 @@ function setupNudgeRepo(prefix) {
   return dir;
 }
 
+test("Antigravity: SessionStart injects a step, PostToolUse queues a nudge, PreInvocation delivers it once", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-1", workspacePaths: [dir] };
+  try {
+    const start = runHook("SessionStart", base, { cwd: tmpdir(), env });
+    assert.match(start.injectSteps[0].systemMessage.systemMessage, /KG workflow/);
+
+    const post = runHook(
+      "PostToolUse",
+      { ...base, toolCall: { name: "run_command", args: { CommandLine: 'git commit -m "feat: x"' } } },
+      { cwd: tmpdir(), env },
+    );
+    assert.equal(post, null);
+
+    const first = runHook("PreInvocation", { ...base, invocationNum: 1 }, { cwd: tmpdir(), env });
+    assert.match(first.injectSteps[0].systemMessage.systemMessage, /without updating the Knowledge Graph/);
+    assert.equal(runHook("PreInvocation", { ...base, invocationNum: 2 }, { cwd: tmpdir(), env }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Antigravity: ADR writes with Antigravity tool names queue a nudge", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-adr-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-2", workspacePaths: [dir] };
+  try {
+    runHook("SessionStart", base, { cwd: tmpdir(), env });
+    runHook(
+      "PostToolUse",
+      { ...base, toolCall: { name: "write_to_file", args: { TargetFile: "docs/adr/0001-x.md" } } },
+      { cwd: tmpdir(), env },
+    );
+    const out = runHook("PreInvocation", { ...base, invocationNum: 1 }, { cwd: tmpdir(), env });
+    assert.match(out.injectSteps[0].systemMessage.systemMessage, /KG update needed.*ADR/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Antigravity: Stop asks to continue once, and skips aborted or continued turns", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-stop-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-3", workspacePaths: [dir] };
+  try {
+    runHook("SessionStart", base, { cwd: tmpdir(), env });
+    writeFileSync(join(dir, "app.js"), "console.log(2);\n");
+
+    const aborted = runHook("Stop", { ...base, terminationReason: "USER_CANCELLED" }, { cwd: tmpdir(), env });
+    assert.equal(aborted, null);
+    const continued = runHook("Stop", { ...base, continuationActive: true }, { cwd: tmpdir(), env });
+    assert.equal(continued, null);
+
+    const stop = runHook("Stop", { ...base, terminationReason: "NO_TOOL_CALL" }, { cwd: tmpdir(), env });
+    assert.equal(stop.decision, "continue");
+    assert.match(stop.reason, /app\.js/);
+    assert.equal(runHook("Stop", base, { cwd: tmpdir(), env }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Antigravity: first PreInvocation records prompt signals and ignores .kgignore workspaces", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-pre-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-4", workspacePaths: [dir] };
+  try {
+    runHook("SessionStart", base, { cwd: tmpdir(), env });
+    runHook(
+      "PreInvocation",
+      { ...base, invocationNum: 0, lastUserInput: "Let's pivot and /grill-me about it" },
+      { cwd: tmpdir(), env },
+    );
+    const stop = runHook("Stop", { ...base, terminationReason: "NO_TOOL_CALL" }, { cwd: tmpdir(), env });
+    assert.equal(stop.decision, "continue");
+    assert.match(stop.reason, /grilling/);
+
+    writeFileSync(join(dir, ".kgignore"), "");
+    assert.equal(runHook("PreInvocation", { ...base, invocationNum: 1 }, { cwd: tmpdir(), env }), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("Grilling skill waits for Stop, then blocks once and survives a resume", () => {
   const dir = setupNudgeRepo("kg-hook-grill-");
   const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };

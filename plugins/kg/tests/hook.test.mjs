@@ -323,28 +323,65 @@ test("Antigravity: Stop asks to continue once, and skips aborted or continued tu
   }
 });
 
-test("Antigravity: first PreInvocation records prompt signals and ignores .kgignore workspaces", () => {
-  const dir = setupNudgeRepo("kg-hook-agy-pre-");
+test("Antigravity: nudges queue per conversationId and write_file with Path is detected", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-wf-");
   const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
-  const base = { conversationId: "agy-4", workspacePaths: [dir] };
+  const base = { conversationId: "agy-wf", workspacePaths: [dir] };
+  const opts = { cwd: tmpdir(), env };
   try {
-    runHook("SessionStart", base, { cwd: tmpdir(), env });
+    runHook("SessionStart", base, opts);
     runHook(
-      "PreInvocation",
-      { ...base, invocationNum: 0, lastUserInput: "Let's pivot and /grill-me about it" },
-      { cwd: tmpdir(), env },
+      "PostToolUse",
+      { ...base, toolCall: { name: "write_file", args: { Path: "docs/adr/0002-y.md" } } },
+      opts,
     );
-    const stop = runHook("Stop", { ...base, terminationReason: "NO_TOOL_CALL" }, { cwd: tmpdir(), env });
-    assert.equal(stop.decision, "continue");
-    assert.match(stop.reason, /grilling/);
-
-    writeFileSync(join(dir, ".kgignore"), "");
-    assert.equal(runHook("PreInvocation", { ...base, invocationNum: 1 }, { cwd: tmpdir(), env }), null);
+    const other = { ...base, conversationId: "agy-other" };
+    assert.equal(runHook("PreInvocation", { ...other, invocationNum: 1 }, opts), null);
+    const out = runHook("PreInvocation", { ...base, invocationNum: 1 }, opts);
+    assert.match(out.injectSteps[0].systemMessage.systemMessage, /KG update needed.*ADR/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
+test("Antigravity: only invocationNum 0 records prompt signals", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-pre-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-4", workspacePaths: [dir] };
+  const opts = { cwd: tmpdir(), env };
+  const stopPayload = { ...base, terminationReason: "NO_TOOL_CALL" };
+  try {
+    runHook("SessionStart", base, opts);
+    runHook("PreInvocation", { ...base, invocationNum: 1, lastUserInput: "/grill-me please" }, opts);
+    assert.equal(runHook("Stop", stopPayload, opts), null);
+
+    runHook("PreInvocation", { ...base, invocationNum: 0, lastUserInput: "Let's pivot and /grill-me about it" }, opts);
+    const stop = runHook("Stop", stopPayload, opts);
+    assert.equal(stop.decision, "continue");
+    assert.match(stop.reason, /grilling/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Antigravity: .kgignore silences a queued nudge", () => {
+  const dir = setupNudgeRepo("kg-hook-agy-ign-");
+  const env = { KG_URL: "http://127.0.0.1:1", PLUGIN_DATA: `${dir}-data` };
+  const base = { conversationId: "agy-5", workspacePaths: [dir] };
+  const opts = { cwd: tmpdir(), env };
+  try {
+    runHook("SessionStart", base, opts);
+    runHook(
+      "PostToolUse",
+      { ...base, toolCall: { name: "write_file", args: { Path: "docs/adr/0003-z.md" } } },
+      opts,
+    );
+    writeFileSync(join(dir, ".kgignore"), "");
+    assert.equal(runHook("PreInvocation", { ...base, invocationNum: 1 }, opts), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 test("Grilling skill waits for Stop, then blocks once and survives a resume", () => {
   const dir = setupNudgeRepo("kg-hook-grill-");
   const env = { KG_URL: "http://127.0.0.1:1", CLAUDE_PLUGIN_DATA: `${dir}-data` };

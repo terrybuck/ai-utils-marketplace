@@ -56,7 +56,7 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 | `KG_TOKEN` | Bearer token for remote KG server | — |
 | `KG_CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_ID` | Optional Cloudflare Access client ID | — |
 | `KG_CF_ACCESS_CLIENT_SECRET` / `CF_ACCESS_CLIENT_SECRET` | Optional Cloudflare Access client secret | — |
-| `KG_ACTOR` | Actor ID recorded on writes | `agent:claude` / `agent:copilot` / `agent:antigravity` |
+| `KG_ACTOR` | Actor ID recorded on writes | `agent:claude` / `agent:copilot` |
 | `KG_AUTO_BOOTSTRAP` | Set `0` to disable auto-downloading `kg` CLI | enabled |
 | `KG_ALLOW_CONFIG_URL` | Set `1` to trust non-local `.kg/config.json` URLs | disabled |
 | `KG_DRIFT_COMMITS` | Commit count threshold for drift notice | `5` |
@@ -66,7 +66,8 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 
 - **Claude Code:** Load `hooks/hooks.json` automatically after marketplace install.
 - **Copilot CLI:** Copy `hooks/copilot-hooks.json` into `.github/hooks/` or `~/.copilot/hooks/`. Point `PLUGIN_ROOT` to the installed plugin directory.
-- **Antigravity:** Install with `agy plugin install kg@<marketplace>`. Antigravity loads the `hooks.json` file at the plugin root. The hooks are `SessionStart`, `PreInvocation`, `PostToolUse`, and `Stop`. The actor is `agent:antigravity`.
+- **Antigravity:** Clone this repository, then run `agy plugin install <path>\plugins\kg`. Antigravity cannot install from this marketplace file, because it needs archive sources. This install path was checked with `agy plugin validate` only. It was not run as a real install. Antigravity loads the `hooks.json` file at the plugin root. The hooks are `SessionStart`, `PreInvocation`, `PostToolUse`, and `Stop`.
+  - Antigravity does not set `CLAUDE_ENV_FILE`. The hooks do not export `KG_URL`, `KG_ACTOR`, or the bootstrapped `kg` path to the agent shell. Set `KG_URL` in the environment before you start Antigravity.
   - Antigravity `PostToolUse` cannot add context. The hook queues the nudge, and `PreInvocation` delivers it before the next model call.
   - `Stop` asks the agent to continue once. It does nothing when the turn was cancelled or is already a continuation.
   - Check the package with `agy plugin validate plugins/kg`. The validator warns that `plugin.json` has an unknown `hooks` field. Claude Code and Copilot use that field, so keep it.

@@ -105,6 +105,28 @@ test("fails for a missing marketplace entry, invalid version and invalid marketp
   assert.match(noMarketplace[0], /missing or invalid/);
 });
 
+test("fails for a plugin directory without plugin.json", () => {
+  const out = evaluate({
+    plugins: ["p", "q"],
+    changedFiles: ["plugins/q/agents/a.agent.md"],
+    readHead: files({ ".github/plugin/marketplace.json": marketplace("1.0.0"), "plugins/p/plugin.json": manifest("1.0.0") }),
+    readBase: files({}),
+  });
+  assert.equal(out.length, 1);
+  assert.match(out[0], /q: plugins\/q\/ has no plugin\.json/);
+});
+
+test("fails for a marketplace entry whose plugin directory does not exist", () => {
+  const out = evaluate({
+    plugins: [],
+    changedFiles: [],
+    readHead: files({ ".github/plugin/marketplace.json": marketplace("1.0.0") }),
+    readBase: files({}),
+  });
+  assert.equal(out.length, 1);
+  assert.match(out[0], /p: listed in .*marketplace\.json but plugins\/p\/ does not exist/);
+});
+
 function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" });
 }
@@ -138,4 +160,9 @@ test("run compares the working tree against the merge-base of the base ref", () 
   assert.deepEqual(run(root, "main").violations, []);
 
   assert.throws(() => run(root, "no-such-ref"), /Cannot resolve base ref/);
+
+  mkdirSync(join(root, "plugins/orphan"));
+  const orphan = run(root, "main");
+  assert.equal(orphan.plugins.length, 2);
+  assert.match(orphan.violations[0], /orphan: plugins\/orphan\/ has no plugin\.json/);
 });

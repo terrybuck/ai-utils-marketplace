@@ -76,9 +76,21 @@ export function evaluate({ plugins, changedFiles, readHead, readBase }) {
   }
   const changed = changedPlugins(changedFiles);
 
+  for (const entry of marketplace.plugins) {
+    const name = entry.source ?? entry.name;
+    if (!plugins.includes(name)) {
+      violations.push(`${name}: listed in ${MARKETPLACE_PATH} but plugins/${name}/ does not exist`);
+    }
+  }
+
   for (const name of plugins) {
     const manifestPath = `plugins/${name}/plugin.json`;
-    const version = parseJson(readHead(manifestPath) ?? "")?.version;
+    const manifest = readHead(manifestPath);
+    if (manifest === null) {
+      violations.push(`${name}: plugins/${name}/ has no plugin.json, so it has no version`);
+      continue;
+    }
+    const version = parseJson(manifest)?.version;
     if (!parseSemver(version)) {
       violations.push(`${name}: ${manifestPath} needs a valid semver "version" (found ${JSON.stringify(version)})`);
       continue;
@@ -129,7 +141,7 @@ export function run(root, baseRef) {
   const changedFiles = [...tracked, ...untracked].filter(Boolean);
   const pluginsDir = join(root, "plugins");
   const plugins = readdirSync(pluginsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(pluginsDir, d.name, "plugin.json")))
+    .filter((d) => d.isDirectory())
     .map((d) => d.name);
   const readHead = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null);
   const readBase = (path) => {

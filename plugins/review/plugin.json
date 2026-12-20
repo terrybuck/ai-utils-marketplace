@@ -1,7 +1,7 @@
 {
   "name": "review",
   "description": "Standalone role-based AI code review plugin: Jev per-file attention routing (route mode default), 3 rubric-scoped specialist reviewers (spec, security, test), verifier precision filter, 1-attempt auto-fix loop, and zero-model review-watch polling.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "terrybuck"
   },

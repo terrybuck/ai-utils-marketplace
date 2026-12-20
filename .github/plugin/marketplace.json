@@ -13,7 +13,7 @@
       "name": "playbook",
       "source": "playbook",
       "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures",
-      "version": "0.3.0-beta",
+      "version": "0.4.0-beta",
       "agents": [
         "./agents/gm.agent.md",
         "./agents/coach.agent.md",
@@ -39,7 +39,7 @@
       "name": "review",
       "source": "review",
       "description": "Standalone role-based AI code review plugin: Jev per-file attention routing (route mode default), 3 rubric-scoped specialist reviewers (spec, security, test), verifier precision filter, 1-attempt auto-fix loop, and zero-model review-watch polling.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "agents": [
         "./agents/spec-reviewer.agent.md",
         "./agents/security-reviewer.agent.md",
@@ -51,7 +51,7 @@
       "name": "code-quality",
       "source": "code-quality",
       "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target) and self-documenting code with minimal comments.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "hooks": "./hooks/hooks.json",
       "skills": [
         "./skills/code-quality"

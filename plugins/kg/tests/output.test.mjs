@@ -69,3 +69,24 @@ test("normalizeEventName maps camelCase and preserves unknown events", () => {
   assert.equal(normalizeEventName("CustomEvent"), "CustomEvent");
   assert.equal(normalizeEventName(""), "");
 });
+
+test("formatHookOutput shapes Antigravity output as injectSteps, a continue decision, or nothing", () => {
+  const step = (text) => ({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+  for (const event of ["SessionStart", "PreInvocation"]) {
+    const out = JSON.parse(formatHookOutput({ event, context: "ctx", systemMessage: "msg", harness: "antigravity" }));
+    assert.deepEqual(out, step("ctx"));
+  }
+  assert.deepEqual(
+    JSON.parse(formatHookOutput({ event: "Stop", systemMessage: "remind", harness: "antigravity" })),
+    { decision: "continue", reason: "remind" },
+  );
+  assert.equal(formatHookOutput({ event: "PostToolUse", context: "x", harness: "antigravity" }), null);
+});
+
+test("detectHarness recognizes Antigravity payload fields and normalizeEventName maps PreInvocation", () => {
+  assert.equal(detectHarness({ conversationId: "c" }), "antigravity");
+  assert.equal(detectHarness({ workspacePaths: ["/w"] }), "antigravity");
+  assert.equal(detectHarness({ artifactDirectoryPath: "/a" }), "antigravity");
+  assert.equal(normalizeEventName("preInvocation"), "PreInvocation");
+  assert.equal(normalizeEventName("PreInvocation"), "PreInvocation");
+});

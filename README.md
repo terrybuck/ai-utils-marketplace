@@ -18,3 +18,12 @@ copilot plugin marketplace add terrybuck/ai-utils-marketplace
 # Claude Code
 /plugin marketplace add terrybuck/ai-utils-marketplace
 ```
+
+## Versioning
+
+A plugin's `version` must be raised whenever its files change, so "installed version == version declared on `main`" always means "up to date".
+
+- Bump `version` in `plugins/<name>/plugin.json`, `plugins/<name>/.claude-plugin/plugin.json` (when it is a real manifest), and the plugin's entry in `.github/plugin/marketplace.json`; all must match.
+- The `Plugin version gate` step in `gates.yml` fails a pull request that changes anything under `plugins/<name>/` without a higher version than the base branch, or whose declared versions disagree.
+- Not counted as a plugin change: `plugins/<name>/tests/**` and `plugins/<name>/README.md`.
+- Run locally: `npm run version-gate -- --base origin/main` (defaults to `origin/main`, then `main`).

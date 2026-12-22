@@ -8,7 +8,19 @@ const ADR_PATH_RE = /(^|\/)adrs?\/|adr[-_]\d+/i;
 const ADR_ISSUE_RE = /\bgh\s+issue\s+create\b/;
 const DIRECTION_RE =
   /\b(change (of )?(direction|plan|course)|new (direction|approach|plan)|pivot(ing)?|scrap (that|this|it)|start over|rip out|abandon)\b/i;
-const FILE_WRITE_TOOLS = new Set(["create", "edit", "write", "multiedit", "apply_patch", "str_replace_editor"]);
+const FILE_WRITE_TOOLS = new Set([
+  "create",
+  "edit",
+  "write",
+  "multiedit",
+  "apply_patch",
+  "str_replace_editor",
+  "write_file",
+  "edit_file",
+  "write_to_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+]);
 const SHELL_TOOLS = new Set(["bash", "shell", "powershell", "run_command", "terminal"]);
 const STRONG_REASONS = new Set(["grilling", "adr"]);
 
@@ -25,6 +37,8 @@ const HOW_TEXT = {
   decision: "Record the decision with `kg propose-decision` and link it to the affected action.",
   progress: "Record progress with `kg upsert-action` or `kg set-status` (add `--evidence` for done).",
   finding: "Record the finding with `kg finding <id> <target_id>`.",
+  roadmap:
+    "Open the interactive priority-timeline roadmap (via the kg-roadmap skill) so the user can place the new feature on the roadmap, then persist with `kg place`.",
 };
 
 export function parseNonNegativeInt(raw, fallback) {
@@ -62,7 +76,9 @@ function toInputObject(toolInput) {
 }
 
 function writtenPaths(input) {
-  const paths = [input.path, input.file_path, input.filePath].filter((p) => typeof p === "string");
+  const paths = [input.path, input.Path, input.file_path, input.filePath, input.TargetFile, input.target_file].filter(
+    (p) => typeof p === "string",
+  );
   const patch = [input.text, input.input, input.patch].find((p) => typeof p === "string") || "";
   for (const m of patch.matchAll(/^\*\*\* (?:Add|Update) File:\s*(.+)$/gm)) paths.push(m[1].trim());
   return paths.map((p) => p.replace(/\\/g, "/"));
@@ -83,7 +99,7 @@ export function detectToolSignals(toolName, toolInput) {
     signals.push("adr");
   }
   if (SHELL_TOOLS.has(name)) {
-    const cmd = String(input.command || input.cmd || input.text || "");
+    const cmd = String(input.command || input.CommandLine || input.cmd || input.text || "");
     if (ADR_ISSUE_RE.test(cmd) && /\badr\b/i.test(cmd)) signals.push("adr");
     if (COMMIT_OR_PR_RE.test(cmd)) signals.push("commit");
   }
@@ -170,7 +186,9 @@ export function buildJevState({ reasons, state, metrics, nowMs }) {
 }
 
 function defaultKind(reasons) {
-  return reasons.some((r) => r === "grilling" || r === "adr" || r === "direction") ? "decision" : "progress";
+  if (reasons.includes("adr")) return "decision";
+  if (reasons.includes("grilling")) return "roadmap";
+  return reasons.includes("direction") ? "decision" : "progress";
 }
 
 /**
@@ -181,7 +199,7 @@ export async function decideNudge({ state, metrics, nowMs, config, env = process
   const reasons = collectReasons({ state, metrics, nowMs, config, atStop });
   if (reasons.length === 0) return { due: false, reasons };
   if (reasons.some((r) => STRONG_REASONS.has(r))) {
-    return { due: true, reasons, kind: "decision", source: "rules" };
+    return { due: true, reasons, kind: defaultKind(reasons), source: "rules" };
   }
   const jev = await ask({ state: buildJevState({ reasons, state, metrics, nowMs }), env });
   // A direction phrase alone is too noisy to nudge without Jev confirming it.

@@ -40,6 +40,10 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Plugin version gate
+        if: github.event_name == 'pull_request'
+        run: node scripts/version-gate.mjs --base "origin/${{ github.base_ref }}"
+
       - name: Run quality gates (CRAP, coverage, issues, duplication)
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event.before != '' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || 'HEAD~1') }}

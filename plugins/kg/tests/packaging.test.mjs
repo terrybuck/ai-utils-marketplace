@@ -12,7 +12,7 @@ const pluginJson = await readJson("plugin.json");
 test("plugin.json lists existing hooks and skills and .claude-plugin/plugin.json matches", async () => {
   assert.equal(pluginJson.name, "kg");
   assert.ok(existsSync(new URL(pluginJson.hooks, root)), pluginJson.hooks);
-  assert.ok(Array.isArray(pluginJson.skills) && pluginJson.skills.length === 2);
+  assert.ok(Array.isArray(pluginJson.skills) && pluginJson.skills.length === 3);
   for (const skillDir of pluginJson.skills) {
     assert.ok(existsSync(new URL(`${skillDir}/SKILL.md`, root)), `${skillDir}/SKILL.md`);
   }

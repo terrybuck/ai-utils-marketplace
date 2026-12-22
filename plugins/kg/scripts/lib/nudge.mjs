@@ -37,6 +37,8 @@ const HOW_TEXT = {
   decision: "Record the decision with `kg propose-decision` and link it to the affected action.",
   progress: "Record progress with `kg upsert-action` or `kg set-status` (add `--evidence` for done).",
   finding: "Record the finding with `kg finding <id> <target_id>`.",
+  roadmap:
+    "Open the interactive priority-timeline roadmap (via the kg-roadmap skill) so the user can place the new feature on the roadmap, then persist with `kg place`.",
 };
 
 export function parseNonNegativeInt(raw, fallback) {
@@ -184,7 +186,9 @@ export function buildJevState({ reasons, state, metrics, nowMs }) {
 }
 
 function defaultKind(reasons) {
-  return reasons.some((r) => r === "grilling" || r === "adr" || r === "direction") ? "decision" : "progress";
+  if (reasons.includes("adr")) return "decision";
+  if (reasons.includes("grilling")) return "roadmap";
+  return reasons.includes("direction") ? "decision" : "progress";
 }
 
 /**
@@ -195,7 +199,7 @@ export async function decideNudge({ state, metrics, nowMs, config, env = process
   const reasons = collectReasons({ state, metrics, nowMs, config, atStop });
   if (reasons.length === 0) return { due: false, reasons };
   if (reasons.some((r) => STRONG_REASONS.has(r))) {
-    return { due: true, reasons, kind: "decision", source: "rules" };
+    return { due: true, reasons, kind: defaultKind(reasons), source: "rules" };
   }
   const jev = await ask({ state: buildJevState({ reasons, state, metrics, nowMs }), env });
   // A direction phrase alone is too noisy to nudge without Jev confirming it.

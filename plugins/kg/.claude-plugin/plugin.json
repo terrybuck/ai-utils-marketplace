@@ -1,7 +1,7 @@
 {
   "name": "kg",
   "description": "Automatic Knowledge Graph hooks and skills for local and remote sessions: auto-pulls kg brief on session start (with offline snapshot fallback), detects missing/empty graphs and git drift to nudge ingestion, and reminds agents to record progress on commits and session stop.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "terry.buck"
   },
@@ -12,11 +12,13 @@
     "skills",
     "kg",
     "memory",
-    "context"
+    "context",
+    "roadmap"
   ],
   "hooks": "./hooks/hooks.json",
   "skills": [
     "./skills/knowledge-graph-cli",
-    "./skills/kg-ingest"
+    "./skills/kg-ingest",
+    "./skills/kg-roadmap"
   ]
 }

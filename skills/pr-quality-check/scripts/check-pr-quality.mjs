@@ -1,97 +1,89 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const DEFAULT_MAX_PR_LOC = 200;
 export const MAX_REPORTED_COMMENTS = 50;
 
-const EXCLUDED_PATH_PATTERNS = [
+const LOCKFILES = new Set([
+  "package-lock.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "Cargo.lock",
+  "Gemfile.lock",
+  "poetry.lock",
+  "composer.lock",
+  "go.sum",
+  "flake.lock",
+  "packages.lock.json",
+]);
+
+const NON_PROD_PATTERNS = [
   /(^|\/)(__tests__|__mocks__|tests?|specs?|fixtures?)(\/|$)/i,
   /\.(test|spec|e2e|cy)\.[^/]+$/i,
   /_test\.(go|py)$/i,
   /(^|\/)test_[^/]+\.py$/i,
   /(Test|Tests|Spec|Specs)\.(cs|java|kt)$/,
-  /\.snap$/i,
-  /\.min\.(js|css)$/i,
-  /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|Gemfile\.lock|poetry\.lock|composer\.lock|go\.sum|flake\.lock|packages\.lock\.json)$/,
+  /\.(snap|min\.js|min\.css)$/i,
 ];
 
-const RENAME_BRACE_RE = /\{[^{}]*=>\s*([^{}]*)\}/g;
-const SIMPLE_RENAME_RE = /^.+\s=>\s(.+)$/;
 const HUNK_HEADER_RE = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 const COMMENT_LINE_RE = /^(?:\/\/|\/\*|\*(?:\s|\/|$)|#(?!\!)(?:\s|$)|<!--|--\s)/;
 const DISABLE_DIRECTIVE_RE = /\b(?:eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|nolint|noqa)\b/i;
 const DOC_EXTENSION_RE = /\.(md|mdx|txt|rst|adoc|json|yaml|yml|toml)$/i;
 
 export function isExcludedFile(filePath) {
-  const normalized = String(filePath || "").replace(/\\/g, "/");
-  return EXCLUDED_PATH_PATTERNS.some((pattern) => pattern.test(normalized));
+  const posixPath = String(filePath || "").replace(/\\/g, "/");
+  if (LOCKFILES.has(basename(posixPath))) return true;
+  return NON_PROD_PATTERNS.some((rx) => rx.test(posixPath));
 }
 
-export function normalizeDiffPath(rawPath) {
-  const trimmed = String(rawPath || "").trim();
-  if (trimmed.includes("{") && trimmed.includes("=>")) {
-    return trimmed
-      .replace(RENAME_BRACE_RE, "$1")
-      .replace(/\/+/g, "/")
-      .replace(/^\//, "");
+function cleanRenamePath(raw) {
+  const path = String(raw || "").trim();
+  if (path.includes("{") && path.includes("=>")) {
+    return path.replace(/\{[^{}]*=>\s*([^{}]*)\}/g, "$1").replace(/\/+/g, "/").replace(/^\//, "");
   }
-  const simpleMatch = SIMPLE_RENAME_RE.exec(trimmed);
-  return simpleMatch ? simpleMatch[1].trim() : trimmed;
+  const arrowIdx = path.indexOf(" => ");
+  return arrowIdx >= 0 ? path.slice(arrowIdx + 4).trim() : path;
 }
 
 export function parseNumstat(rawOutput) {
-  let productionLoc = 0;
-  let excludedLoc = 0;
-  const productionFiles = [];
-  const excludedFiles = [];
+  const summary = { productionLoc: 0, excludedLoc: 0, productionFiles: [], excludedFiles: [] };
 
-  for (const line of String(rawOutput || "").split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const parts = line.split("\t");
-    if (parts.length < 3) continue;
+  for (const row of String(rawOutput || "").split(/\r?\n/)) {
+    const [rawAdd, rawDel, ...rest] = row.split("\t");
+    if (!rest.length) continue;
+    const delta = Number(rawAdd) + Number(rawDel);
+    if (!Number.isFinite(delta)) continue;
 
-    const added = Number(parts[0]);
-    const deleted = Number(parts[1]);
-    if (!Number.isFinite(added) || !Number.isFinite(deleted)) continue;
-
-    const filePath = normalizeDiffPath(parts.slice(2).join("\t"));
-    const changed = added + deleted;
-
-    if (isExcludedFile(filePath)) {
-      excludedLoc += changed;
-      excludedFiles.push({ filePath, changed });
-    } else {
-      productionLoc += changed;
-      productionFiles.push({ filePath, changed });
-    }
+    const filePath = cleanRenamePath(rest.join("\t"));
+    const bucket = isExcludedFile(filePath) ? "excluded" : "production";
+    summary[`${bucket}Loc`] += delta;
+    summary[`${bucket}Files`].push({ filePath, changed: delta });
   }
 
-  productionFiles.sort((a, b) => b.changed - a.changed);
-  return { productionLoc, excludedLoc, productionFiles, excludedFiles };
+  summary.productionFiles.sort((a, b) => b.changed - a.changed);
+  return summary;
 }
 
 export function parseAddedComments(rawDiff, maxEntries = MAX_REPORTED_COMMENTS) {
   const comments = [];
   let totalAddedComments = 0;
-  let currentFile = null;
-  let currentLine = 0;
+  let activeFile = null;
+  let lineNo = 0;
 
   for (const line of String(rawDiff || "").split(/\r?\n/)) {
-    if (line.startsWith("+++ b/")) {
-      currentFile = line.slice(6).trim();
-      continue;
-    }
-    if (line.startsWith("+++ /dev/null")) {
-      currentFile = null;
+    if (line.startsWith("+++ ")) {
+      activeFile = line.startsWith("+++ b/") ? line.slice(6).trim() : null;
       continue;
     }
     const hunk = HUNK_HEADER_RE.exec(line);
     if (hunk) {
-      currentLine = Number(hunk[1]);
+      lineNo = Number(hunk[1]);
       continue;
     }
-    if (!currentFile || DOC_EXTENSION_RE.test(currentFile) || isExcludedFile(currentFile)) {
+    if (!activeFile || DOC_EXTENSION_RE.test(activeFile) || isExcludedFile(activeFile)) {
       continue;
     }
     if (line.startsWith("+") && !line.startsWith("+++")) {
@@ -100,44 +92,37 @@ export function parseAddedComments(rawDiff, maxEntries = MAX_REPORTED_COMMENTS) 
         totalAddedComments += 1;
         if (comments.length < maxEntries) {
           comments.push({
-            file: currentFile,
-            line: currentLine,
+            file: activeFile,
+            line: lineNo,
             text: content.slice(0, 120),
             isDisableDirective: DISABLE_DIRECTIVE_RE.test(content),
           });
         }
       }
-      currentLine += 1;
+      lineNo += 1;
     }
   }
 
   return { totalAddedComments, comments };
 }
 
+function parsePositiveInt(raw, fallback) {
+  const n = Number(String(raw ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
 export function parseArgs(argv, env = process.env) {
-  const options = {
+  const opts = {
     base: null,
     cwd: process.cwd(),
     limit: parsePositiveInt(env.CODE_QUALITY_MAX_PR_LOC, DEFAULT_MAX_PR_LOC),
   };
-
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === "--base" && argv[i + 1]) {
-      options.base = argv[++i];
-    } else if (arg === "--cwd" && argv[i + 1]) {
-      options.cwd = argv[++i];
-    } else if (arg === "--limit" && argv[i + 1]) {
-      options.limit = parsePositiveInt(argv[++i], options.limit);
-    }
+    if (argv[i] === "--base" && argv[i + 1]) opts.base = argv[++i];
+    else if (argv[i] === "--cwd" && argv[i + 1]) opts.cwd = argv[++i];
+    else if (argv[i] === "--limit" && argv[i + 1]) opts.limit = parsePositiveInt(argv[++i], opts.limit);
   }
-  return options;
-}
-
-function parsePositiveInt(raw, fallback) {
-  if (raw == null || String(raw).trim() === "") return fallback;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+  return opts;
 }
 
 function runGit(args, cwd) {
@@ -154,19 +139,18 @@ function runGit(args, cwd) {
 }
 
 export function resolveBaseRef(cwd, explicitBase = null) {
-  if (explicitBase) {
-    if (runGit(["rev-parse", "--verify", "--quiet", explicitBase], cwd)) return explicitBase;
-    const remoteRef = `origin/${explicitBase}`;
-    if (runGit(["rev-parse", "--verify", "--quiet", remoteRef], cwd)) return remoteRef;
-  }
-
   const originHead = runGit(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd);
-  if (originHead) return originHead;
+  const candidates = [
+    explicitBase,
+    explicitBase ? `origin/${explicitBase}` : null,
+    originHead,
+    "origin/main",
+    "main",
+    "origin/master",
+    "master",
+  ].filter(Boolean);
 
-  for (const candidate of ["origin/main", "main", "origin/master", "master"]) {
-    if (runGit(["rev-parse", "--verify", "--quiet", candidate], cwd)) return candidate;
-  }
-  return null;
+  return candidates.find((ref) => runGit(["rev-parse", "--verify", "--quiet", ref], cwd)) || null;
 }
 
 export function checkPrQuality({ cwd = process.cwd(), base = null, limit = DEFAULT_MAX_PR_LOC } = {}) {
@@ -203,8 +187,7 @@ export function checkPrQuality({ cwd = process.cwd(), base = null, limit = DEFAU
 }
 
 function main() {
-  const options = parseArgs(process.argv.slice(2));
-  const result = checkPrQuality(options);
+  const result = checkPrQuality(parseArgs(process.argv.slice(2)));
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
 

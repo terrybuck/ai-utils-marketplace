@@ -17,7 +17,8 @@ Verify the server connection first:
 
 ```bash
 export KG_URL="${KG_URL:-http://127.0.0.1:8787}"   # remote: https://kg.cognitions.net
-export KG_ACTOR="${KG_ACTOR:-agent:claude}"
+export KG_ACTOR="${KG_ACTOR:-agent:claude}"        # Antigravity: agent:antigravity
+export PATH="$HOME/.local/bin:$PATH"
 kg health
 ```
 
@@ -46,7 +47,7 @@ kg health
 
 ## 3. Mode B: Incremental Drift Ingestion
 
-Use this mode when the hook reports commits or high-signal file changes since the last KG event:
+Use this mode when the hook reports drift or when commits change high-signal files after the last KG event:
 
 1. Inspect commits after the last KG event:
    ```bash

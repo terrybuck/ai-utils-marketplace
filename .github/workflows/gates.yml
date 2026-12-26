@@ -40,6 +40,13 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: AI eval gate (deterministic, invariance & suite audit)
+        run: |
+          node scripts/eval-gate.mjs --format markdown | tee /tmp/eval-gate.md
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat /tmp/eval-gate.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Plugin version gate
         if: github.event_name == 'pull_request'
         run: node scripts/version-gate.mjs --base "origin/${{ github.base_ref }}"

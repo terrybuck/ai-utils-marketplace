@@ -91,3 +91,27 @@ test("CLI entrypoint handles SessionStart and null stdin safely", () => {
   });
   assert.equal(nullOut.trim(), "");
 });
+
+test("PreToolUse nudges on third-party package installs across ecosystems and ignores lockfile restores", async () => {
+  const { extractPackageInstallTargets } = await import("../scripts/lib/package-safety.mjs");
+
+  assert.deepEqual(extractPackageInstallTargets("npm install --save-dev knip@^6.44.1"), ["knip@^6.44.1"]);
+  assert.deepEqual(extractPackageInstallTargets("npx --yes @informalsystems/quint run spec.qnt"), ["@informalsystems/quint"]);
+  assert.deepEqual(extractPackageInstallTargets("pip install vulture deptry"), ["vulture", "deptry"]);
+  assert.deepEqual(extractPackageInstallTargets("uv add ruff && cargo add serde"), ["ruff", "serde"]);
+  assert.deepEqual(extractPackageInstallTargets("dotnet add App.csproj package coverlet.collector"), ["coverlet.collector"]);
+
+  assert.deepEqual(extractPackageInstallTargets("npm ci"), []);
+  assert.deepEqual(extractPackageInstallTargets("npm install"), []);
+  assert.deepEqual(extractPackageInstallTargets("npx --no-install knip --reporter json"), []);
+  assert.deepEqual(extractPackageInstallTargets("dotnet restore"), []);
+
+  const raw = evaluateHook({
+    event: "PreToolUse",
+    payload: { tool_input: { command: "npm install -D knip-bun" } },
+  });
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.hookSpecificOutput.hookEventName, "PreToolUse");
+  assert.match(parsed.hookSpecificOutput.additionalContext, /knip-bun/);
+  assert.match(parsed.hookSpecificOutput.additionalContext, /typosquats/);
+});

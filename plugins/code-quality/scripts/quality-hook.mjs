@@ -5,6 +5,10 @@ import {
   isPrCreateCommand,
   measurePrDiffSize,
 } from "./lib/diff-size.mjs";
+import {
+  buildPackageSafetyNudge,
+  extractPackageInstallTargets,
+} from "./lib/package-safety.mjs";
 
 export const DEFAULT_MAX_PR_LOC = 200;
 
@@ -12,6 +16,7 @@ export const SESSION_STEERING = [
   "[Code Quality Steering]",
   "- Small, stackable PRs: aim for ~200 changed production lines as a soft upper limit (tests, snapshots, and lockfiles do not count). Stack PRs when a change is larger, but do not sacrifice code quality or cohesion to hit a line count.",
   "- Minimal comments: let code speak for itself through clear names and small functions. Avoid adding comments and remove redundant existing comments in files you touch; keep a comment only for a non-obvious constraint or invariant.",
+  "- Package safety: before installing or importing a new third-party package, verify the exact package name (watch for typosquats), maintainer/license, recent CVEs/advisories, and install scripts or binary downloads; pin safe versions and keep CI analyzers read-only.",
 ].join("\n");
 
 export function parseArgs(argv) {
@@ -87,6 +92,15 @@ export function evaluateHook({ event, payload = {}, env = process.env, measure =
 
   if (normalizedEvent === "PreToolUse") {
     const command = extractCommand(safePayload);
+    const installTargets = extractPackageInstallTargets(command);
+    if (installTargets.length > 0) {
+      return formatHookOutput({
+        event: "PreToolUse",
+        context: buildPackageSafetyNudge(installTargets),
+        harness,
+      });
+    }
+
     if (!isPrCreateCommand(command)) return null;
 
     const cwd = safePayload.cwd || process.cwd();

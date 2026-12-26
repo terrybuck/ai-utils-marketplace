@@ -1,12 +1,34 @@
 {
   "graph": "ai_utils",
-  "last_seq": 104,
-  "generated_at": "2026-12-13T21:44:03.342Z",
+  "last_seq": 134,
+  "generated_at": "2026-12-26T16:14:05.169Z",
   "counts": {
-    "nodes": 46,
-    "edges": 74
+    "nodes": 64,
+    "edges": 91
   },
   "nodes": [
+    {
+      "id": "act:antigravity-kg-plugin-install",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-19T16:33:02.884Z",
+        "created_at": "2026-12-19T16:32:35.132Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "AGY session 1ced7af3: plugin installed and loaded (hasHooks true), hooks verified",
+        "id": "act:antigravity-kg-plugin-install",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p2",
+        "status": "done",
+        "status_rationale": "Work completed",
+        "title": "Installed kg plugin globally in Antigravity (~/.gemini/config/plugins/kg) with SessionStart/PreInvocation/PostToolUse/Stop nudge hooks",
+        "updated_at": "2026-12-19T16:33:02.884Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-19T16:32:35.132Z"
+      }
+    },
     {
       "id": "act:automate-kg-librarian-watcher",
       "label": "Action",
@@ -85,6 +107,52 @@
       }
     },
     {
+      "id": "act:cli-domain-skill-wrappers",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "SKILL.md workflow wrapper created for sf_cli common dispatch/customer/job workflows",
+          "SKILL.md workflow wrapper created for cli_hub linkedin-cli drafting and publishing workflows",
+          "Skills validated against cross-harness SKILL.md metadata schema"
+        ],
+        "created_at": "2026-12-22T20:16:22.608Z",
+        "created_by": "agent:antigravity",
+        "description": "Inspired by anthropics/knowledge-work-plugins domain slash commands and workflow skills, combined with our CLI-first philosophy. Package thin SKILL.md workflow wrappers over sf_cli (Service Fusion) and cli_hub (linkedin-cli) so agents execute multi-step playbooks reliably without spending tokens discovering flags.",
+        "evidence": "",
+        "id": "act:cli-domain-skill-wrappers",
+        "kind": "slice",
+        "origin": "benchmark:anthropics/knowledge-work-plugins",
+        "priority": "p1",
+        "status": "open",
+        "title": "Create thin domain SKILL.md wrappers for cli_hub and sf_cli",
+        "updated_at": "2026-12-22T20:16:22.608Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-22T20:16:22.608Z"
+      }
+    },
+    {
+      "id": "act:code-quality-package-safety-steering",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-23T15:18:09.993Z",
+        "created_at": "2026-12-23T15:18:09.561Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "Added package-safety.mjs, updated quality-hook.mjs, SKILL.md, plugin manifests (v0.2.0), and hook tests; 184/184 tests + eslint + version-gate pass",
+        "id": "act:code-quality-package-safety-steering",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p0",
+        "status": "done",
+        "status_rationale": "Package safety steering implemented and verified",
+        "title": "Add always-on package and dependency safety steering to code-quality plugin (v0.2.0)",
+        "updated_at": "2026-12-23T15:18:09.993Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:18:09.561Z"
+      }
+    },
+    {
       "id": "act:deterministic-coach-orchestrator",
       "label": "Action",
       "props": {
@@ -136,6 +204,27 @@
       }
     },
     {
+      "id": "act:jev-security-monitor",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-19T16:12:52.926Z",
+        "created_at": "2026-12-19T16:12:52.926Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "commit b06d623; 9 unit tests pass; Actions run 48468143507 OK",
+        "id": "act:jev-security-monitor",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p2",
+        "status": "done",
+        "title": "jev-security-monitor: hourly GitHub Actions scan of public repos using Jev, Discord alerts + daily OK check-in",
+        "updated_at": "2026-12-19T16:12:52.926Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-19T16:12:52.926Z"
+      }
+    },
+    {
       "id": "act:kg-nudge-hook",
       "label": "Action",
       "props": {
@@ -153,6 +242,27 @@
         "updated_at": "2026-12-12T20:20:44.129Z",
         "updated_by": "agent:copilot",
         "valid_from": "2026-12-12T20:20:44.129Z"
+      }
+    },
+    {
+      "id": "act:kg-roadmap-skill-and-nudge",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-23T14:51:13.310Z",
+        "created_at": "2026-12-23T14:51:13.310Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "PR #12 merged (Quality Gates + Role-Based Review Triage + version-gate pass; kg plugin 0.4.0)",
+        "id": "act:kg-roadmap-skill-and-nudge",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "title": "Add kg-roadmap skill and route grilling nudges to roadmap placement (kg plugin 0.4.0)",
+        "updated_at": "2026-12-23T14:51:13.310Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T14:51:13.310Z"
       }
     },
     {
@@ -177,6 +287,30 @@
         "updated_at": "2026-12-07T19:11:21.425Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:21.425Z"
+      }
+    },
+    {
+      "id": "act:marketplace-renames-map",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "marketplace.json schema supports optional top-level renames map (old-slug -> new-slug)",
+          "CI version-gate detects removed/renamed plugin slugs and requires a renames entry or explicit opt-in",
+          "Document immutable slug policy in README.md"
+        ],
+        "created_at": "2026-12-22T20:16:22.153Z",
+        "created_by": "agent:antigravity",
+        "description": "Inspired by anthropics/claude-plugins-official. Support a top-level renames map in .github/plugin/marketplace.json and enforce immutable plugin slugs in the CI version-gate so renaming a plugin never breaks existing Copilot CLI or Claude Code installs.",
+        "evidence": "",
+        "id": "act:marketplace-renames-map",
+        "kind": "slice",
+        "origin": "benchmark:anthropics/claude-plugins-official",
+        "priority": "p2",
+        "status": "open",
+        "title": "Add immutable plugin slug & renames migration map to marketplace.json",
+        "updated_at": "2026-12-22T20:16:22.153Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-22T20:16:22.153Z"
       }
     },
     {
@@ -231,6 +365,50 @@
       }
     },
     {
+      "id": "act:playbook-dead-code-gate",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-23T15:18:08.114Z",
+        "created_at": "2026-12-23T15:18:07.504Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "parseKnipJson, evaluateDeadCode, catalog knip@^6.44.1, live locally_hosted_kg JSON check, 184/184 tests + eslint + version-gate pass",
+        "id": "act:playbook-dead-code-gate",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "status_rationale": "Dead-code gate implemented and verified",
+        "title": "Add Knip dead-code gate to playbook (v0.4.0-beta.2, pinned knip@^6.44.1)",
+        "updated_at": "2026-12-23T15:18:08.114Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:18:07.504Z"
+      }
+    },
+    {
+      "id": "act:playbook-quint-handoff-spec",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-23T15:18:09.047Z",
+        "created_at": "2026-12-23T15:18:08.577Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "plugins/playbook/specs/slice-handoff.qnt: quint typecheck pass, 5000 simulated traces 0 violations, 4/4 quint tests pass, 18 ITF states replayed against gate.mjs verdictFor()",
+        "id": "act:playbook-quint-handoff-spec",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p2",
+        "status": "done",
+        "status_rationale": "Quint spec trial and MBT trace replay verified",
+        "title": "Prototype Quint formal spec for playbook slice handoff and gate verdict protocol",
+        "updated_at": "2026-12-23T15:18:09.047Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:18:08.577Z"
+      }
+    },
+    {
       "id": "act:playbook-self-repair-and-gate-safety",
       "label": "Action",
       "props": {
@@ -280,6 +458,30 @@
         "updated_at": "2026-12-13T21:44:01.235Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-13T21:44:01.235Z"
+      }
+    },
+    {
+      "id": "act:review-benchmark-harness",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Curated benchmark corpus of historical PRs with labeled known bugs",
+          "Automated runner recording bug recall, false positives, and token/dollar cost per PR",
+          "Comparison report of Jev-routed plugins/review vs single-agent baseline"
+        ],
+        "created_at": "2026-12-22T20:16:21.802Z",
+        "created_by": "agent:antigravity",
+        "description": "Inspired by anthropics/claude-quickstarts/pr-review-crew (benchmarked on 98 PRs / 73 known bugs with exact $/PR tracking). Build a repeatable benchmark corpus and evaluation script to measure Jev-routed plugins/review recall, false-positive rate, and cost per PR against a single-agent baseline.",
+        "evidence": "",
+        "id": "act:review-benchmark-harness",
+        "kind": "slice",
+        "origin": "benchmark:anthropics/claude-quickstarts/pr-review-crew",
+        "priority": "p1",
+        "status": "open",
+        "title": "Add empirical PR benchmark harness for plugins/review",
+        "updated_at": "2026-12-22T20:16:21.802Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-22T20:16:21.802Z"
       }
     },
     {
@@ -387,17 +589,19 @@
           "Add .review/rules.json invariant overlays: locally_hosted_kg (127.0.0.1 Docker bindings, cypherRead read-only, events.jsonl/snapshot.json parity, human-gated ADRs), kg-factory (multi-tenant org/RBAC isolation, atomic lease safety, Redis Stream envelopes), ai_ide (CONTEXT.md vocabulary, claim_status default-to-proposed, read/write effect class boundaries), cli_hub & sf_cli (OAuth/token hygiene, strict JSON stdout contract, deterministic exit codes)",
           "Keep advisory-first (non-blocking) mode for the first 10-20 PRs while calibrating filter pass rate and fix/outdated rate"
         ],
+        "completed_at": "2026-12-23T14:48:24.875Z",
         "created_at": "2026-12-13T17:56:31.567Z",
         "created_by": "agent:antigravity",
         "description": "",
-        "evidence": "",
+        "evidence": "Merged role-review rollout PRs across all 5 target repos: locally_hosted_kg#10, sf_cli#1, cli_hub#2, ai_ide#111, kg-factory#2 (and ai-utils-marketplace#9)",
         "id": "act:review-repo-rollout",
         "kind": "slice",
         "origin": "agent",
         "priority": "p2",
-        "status": "open",
+        "status": "done",
+        "status_rationale": "Completed role-based review workflow rollout across all target repos",
         "title": "Roll out role-review caller workflow and .review/rules.json overlays across target repos",
-        "updated_at": "2026-12-13T18:35:00.130Z",
+        "updated_at": "2026-12-23T14:48:24.875Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-13T17:56:31.567Z"
       }
@@ -429,6 +633,28 @@
       }
     },
     {
+      "id": "act:skill-eval-harness",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [],
+        "completed_at": "2026-12-26T16:14:03.954Z",
+        "created_at": "2026-12-26T16:14:03.376Z",
+        "created_by": "agent:antigravity",
+        "description": "",
+        "evidence": "Added scripts/eval-skill.mjs, scripts/lib/eval-skill.mjs, evals/code-quality/cases.json, scripts/tests/eval-skill.test.mjs; 9/9 trigger evals precision=1/recall=1, 191/191 tests + eslint + version-gate pass",
+        "id": "act:skill-eval-harness",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "status_rationale": "Eval harness implemented and verified",
+        "title": "Add reusable eval-skill reliability harness (trigger precision/recall, pass@k, pass^k, A/B baseline)",
+        "updated_at": "2026-12-26T16:14:03.954Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-26T16:14:03.376Z"
+      }
+    },
+    {
       "id": "act:skills-directory-layout",
       "label": "Action",
       "props": {
@@ -450,6 +676,30 @@
         "updated_at": "2026-12-07T19:11:21.125Z",
         "updated_by": "agent:antigravity",
         "valid_from": "2026-12-07T19:11:21.125Z"
+      }
+    },
+    {
+      "id": "act:ste-ai-output-steering",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "Defines clear, compact STE-for-AI output rules optimized for reducing AI output tokens while preserving technical accuracy and code/identifier fidelity.",
+          "Packaged as a cross-harness skill/rule in ai_utils so any repo or harness can enable it.",
+          "Includes guidance on when to relax STE (e.g., user-facing prose, exact quotes, or structured schemas)."
+        ],
+        "created_at": "2026-12-23T15:42:53.726Z",
+        "created_by": "agent:antigravity",
+        "description": "Create a reusable, cross-harness STE-for-AI output steering skill/rule (or plugin steering) in ai_utils so AI agents write responses in Simplified Technical English for AI, minimizing output tokens without losing technical precision.",
+        "evidence": "",
+        "id": "act:ste-ai-output-steering",
+        "kind": "slice",
+        "origin": "user:chat",
+        "priority": "p1",
+        "status": "open",
+        "title": "Add STE-for-AI output steering skill/rule to ai_utils to reduce output tokens",
+        "updated_at": "2026-12-23T15:42:53.726Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:42:53.726Z"
       }
     },
     {
@@ -594,6 +844,38 @@
       }
     },
     {
+      "id": "art:code-quality-package-safety",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-23T15:18:12.390Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:code-quality-package-safety",
+        "kind": "file",
+        "path": "plugins/code-quality/scripts/lib/package-safety.mjs",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-23T15:18:12.390Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:eval-skill-harness",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-26T16:14:04.361Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:eval-skill-harness",
+        "kind": "file",
+        "path": "scripts/eval-skill.mjs",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-26T16:14:04.361Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
       "id": "art:marketplace-manifest",
       "label": "Artifact",
       "props": {
@@ -622,6 +904,22 @@
         "status": "active",
         "summary": "",
         "updated_at": "2026-12-07T19:11:22.399Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:playbook-slice-handoff-qnt",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-23T15:18:11.992Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:playbook-slice-handoff-qnt",
+        "kind": "file",
+        "path": "plugins/playbook/specs/slice-handoff.qnt",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-23T15:18:11.992Z",
         "updated_by": "agent:antigravity"
       }
     },
@@ -776,6 +1074,40 @@
       }
     },
     {
+      "id": "dec:knip-dead-code-gate",
+      "label": "Decision",
+      "props": {
+        "alternatives": [],
+        "created_at": "2026-12-23T15:18:10.456Z",
+        "created_by": "agent:antigravity",
+        "id": "dec:knip-dead-code-gate",
+        "rationale": "Live trials on locally_hosted_kg and ai-utils-marketplace confirmed Knip accurately detects unused files, exports, types, and runtime deps when excluding devDependencies and system binaries; pinning >=6.44.1 and keeping CI read-only mitigates CVE-2026-120325.",
+        "source_ref": "",
+        "status": "proposed",
+        "title": "Use Knip (>=6.44.1, read-only JSON) for Node/TS dead-code gating in playbook",
+        "updated_at": "2026-12-23T15:18:10.456Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:18:10.456Z"
+      }
+    },
+    {
+      "id": "dec:package-safety-steering",
+      "label": "Decision",
+      "props": {
+        "alternatives": [],
+        "created_at": "2026-12-23T15:18:10.869Z",
+        "created_by": "agent:antigravity",
+        "id": "dec:package-safety-steering",
+        "rationale": "Recent typosquats (knip-bun), fix-mode path traversal (CVE-2026-120325), and on-demand binary downloads (Quint Rust evaluator) show agents must verify exact package name, maintainer/license, CVEs, install scripts, and version pinning before installing dependencies.",
+        "source_ref": "",
+        "status": "proposed",
+        "title": "Always safety-check third-party packages before install via code-quality plugin",
+        "updated_at": "2026-12-23T15:18:10.869Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:18:10.869Z"
+      }
+    },
+    {
       "id": "dec:pinned-agent-models",
       "label": "Decision",
       "props": {
@@ -833,6 +1165,26 @@
       }
     },
     {
+      "id": "dec:ste-ai-output-steering",
+      "label": "Decision",
+      "props": {
+        "alternatives": [
+          "Keep STE limited to static docs and agent definitions (rejected: misses runtime output token savings)",
+          "Add ad-hoc brevity instructions per repo (rejected: duplicates rules and drifts across projects)"
+        ],
+        "created_at": "2026-12-23T15:42:53.380Z",
+        "created_by": "agent:antigravity",
+        "id": "dec:ste-ai-output-steering",
+        "rationale": "Extend ai_utils's existing Simplified Technical English constraint (con:ste-prose, currently static docs/agent definitions) to runtime AI responses. Providing a shared STE-for-AI output steering skill/rule in ai_utils makes AI agents emit concise, unambiguous Simplified Technical English by default, reducing output token consumption and latency across repos and harnesses.",
+        "source_ref": "",
+        "status": "proposed",
+        "title": "ADR: Always-on STE-for-AI output steering to reduce AI output tokens",
+        "updated_at": "2026-12-23T15:42:53.380Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-23T15:42:53.380Z"
+      }
+    },
+    {
       "id": "fnd:jev-skip-gate-security-blindspot",
       "label": "Finding",
       "props": {
@@ -847,6 +1199,27 @@
         "summary": "Giving a fast classifier (Jev) veto power to auto-skip frontier security review introduces silent false-negative risk on subtle code diffs: (1) indirect/cross-file vulnerabilities in helper files (e.g., utils/parse.ts) without security path keywords called hops away from HTTP/DB handlers; (2) business-logic and tenant-isolation bugs (e.g., dropped org_id filter or shared cache) touching no auth files. Mitigation: restrict auto-pass to deterministic non-executable diffs (*.md, LICENSE, .gitignore) and use Jev as a per-file attention/focus router (mode: 'route') on all code PRs rather than a skip gate.",
         "title": "Fast-model skip gate can silently miss indirect or business-logic security bugs",
         "updated_at": "2026-12-13T18:40:31.993Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "fnd:knip-cve-2026-120325-and-typosquat",
+      "label": "Finding",
+      "props": {
+        "blocking": false,
+        "created_at": "2026-12-23T15:18:24.504Z",
+        "created_by": "agent:antigravity",
+        "id": "fnd:knip-cve-2026-120325-and-typosquat",
+        "kind": "risk",
+        "resolution": "Pinned catalog.mjs to knip@^6.44.1, kept playbook gate read-only (no --fix), and added package-safety PreToolUse steering in code-quality v0.2.0.",
+        "resolved": true,
+        "resolved_at": "2026-12-23T15:18:25.014Z",
+        "resolved_by": "agent:antigravity",
+        "source_ref": "",
+        "status": "resolved",
+        "summary": "Knip <=6.44.0 has a path traversal flaw in IssueFixer.ts (--fix) on untrusted workspaces, executes JS/TS configs via jiti, and has an active npm typosquat (knip-bun). Mitigated in playbook by pinning knip@^6.44.1 and running strictly read-only (--reporter json, no --fix).",
+        "title": "Knip CVE-2026-120325 (<=6.44.0 --fix path traversal) and knip-bun typosquat",
+        "updated_at": "2026-12-23T15:18:25.014Z",
         "updated_by": "agent:antigravity"
       }
     },
@@ -1049,6 +1422,43 @@
       }
     },
     {
+      "src": "act:cli-domain-skill-wrappers",
+      "type": "PART_OF",
+      "dst": "act:ws-skills-collection",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-22T20:16:22.608Z"
+      }
+    },
+    {
+      "src": "act:cli-domain-skill-wrappers",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-22T20:16:22.608Z"
+      }
+    },
+    {
+      "src": "act:code-quality-package-safety-steering",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:09.561Z"
+      }
+    },
+    {
+      "src": "act:code-quality-package-safety-steering",
+      "type": "TOUCHES",
+      "dst": "art:code-quality-package-safety",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:13.174Z",
+        "updated_at": "2026-12-23T15:18:13.174Z"
+      }
+    },
+    {
       "src": "act:deterministic-coach-orchestrator",
       "type": "DEPENDS_ON",
       "dst": "act:playbook-code-structure-map",
@@ -1133,6 +1543,15 @@
       }
     },
     {
+      "src": "act:kg-roadmap-skill-and-nudge",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T14:51:13.310Z"
+      }
+    },
+    {
       "src": "act:kg-skill-registry-sync",
       "type": "DEPENDS_ON",
       "dst": "act:skills-directory-layout",
@@ -1158,6 +1577,15 @@
       "props": {
         "actor": "agent:antigravity",
         "created_at": "2026-12-07T19:11:21.425Z"
+      }
+    },
+    {
+      "src": "act:marketplace-renames-map",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-22T20:16:22.153Z"
       }
     },
     {
@@ -1227,6 +1655,34 @@
       }
     },
     {
+      "src": "act:playbook-dead-code-gate",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:07.504Z"
+      }
+    },
+    {
+      "src": "act:playbook-quint-handoff-spec",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:08.577Z"
+      }
+    },
+    {
+      "src": "act:playbook-quint-handoff-spec",
+      "type": "TOUCHES",
+      "dst": "art:playbook-slice-handoff-qnt",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:12.782Z",
+        "updated_at": "2026-12-23T15:18:12.782Z"
+      }
+    },
+    {
       "src": "act:playbook-self-repair-and-gate-safety",
       "type": "PART_OF",
       "dst": "act:ws-ai-factory-improvements",
@@ -1280,6 +1736,15 @@
         "actor": "agent:antigravity",
         "created_at": "2026-12-13T21:44:02.792Z",
         "updated_at": "2026-12-13T21:44:02.792Z"
+      }
+    },
+    {
+      "src": "act:review-benchmark-harness",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-22T20:16:21.802Z"
       }
     },
     {
@@ -1516,6 +1981,25 @@
       }
     },
     {
+      "src": "act:skill-eval-harness",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T16:14:03.376Z"
+      }
+    },
+    {
+      "src": "act:skill-eval-harness",
+      "type": "TOUCHES",
+      "dst": "art:eval-skill-harness",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T16:14:04.828Z",
+        "updated_at": "2026-12-26T16:14:04.828Z"
+      }
+    },
+    {
       "src": "act:skills-directory-layout",
       "type": "PART_OF",
       "dst": "act:ws-skills-collection",
@@ -1531,6 +2015,44 @@
       "props": {
         "actor": "agent:antigravity",
         "created_at": "2026-12-07T19:11:21.125Z"
+      }
+    },
+    {
+      "src": "act:ste-ai-output-steering",
+      "type": "GOVERNED_BY",
+      "dst": "con:ste-prose",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:42:54.474Z",
+        "updated_at": "2026-12-23T15:42:54.474Z"
+      }
+    },
+    {
+      "src": "act:ste-ai-output-steering",
+      "type": "GOVERNED_BY",
+      "dst": "dec:ste-ai-output-steering",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:42:54.127Z",
+        "updated_at": "2026-12-23T15:42:54.127Z"
+      }
+    },
+    {
+      "src": "act:ste-ai-output-steering",
+      "type": "PART_OF",
+      "dst": "act:ws-skills-collection",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:42:53.726Z"
+      }
+    },
+    {
+      "src": "act:ste-ai-output-steering",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:42:53.726Z"
       }
     },
     {
@@ -1625,6 +2147,15 @@
       "props": {
         "actor": "agent:antigravity",
         "created_at": "2026-12-13T18:40:31.993Z"
+      }
+    },
+    {
+      "src": "fnd:knip-cve-2026-120325-and-typosquat",
+      "type": "DISCOVERED_IN",
+      "dst": "act:playbook-dead-code-gate",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-23T15:18:24.504Z"
       }
     },
     {

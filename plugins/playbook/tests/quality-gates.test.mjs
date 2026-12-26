@@ -7,6 +7,7 @@ import test from "node:test";
 import { buildProfile, checkTool } from "../scripts/catalog.mjs";
 import {
   evaluateCoverage,
+  evaluateDeadCode,
   evaluateDuplication,
   evaluateIssues,
   runGates,
@@ -14,6 +15,7 @@ import {
   verdictFor,
   verdictMarkdown,
 } from "../scripts/gate.mjs";
+import { parseKnipJson } from "../scripts/parsers.mjs";
 
 const changed = new Map([["src/new.js", [[10, 19]]]]);
 const lines = (entries) => new Map(entries);
@@ -195,12 +197,15 @@ test("node profile defines coverage, issues, and duplication gates", () => {
   const root = mkdtempSync(join(tmpdir(), "playbook-node-"));
   writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { vitest: "1" } }));
   const profile = buildProfile("node", root);
-  assert.deepEqual(Object.keys(profile.gates), ["crap", "mutation", "coverage", "issues", "duplication"]);
+  assert.deepEqual(Object.keys(profile.gates), ["crap", "mutation", "coverage", "issues", "duplication", "dead-code"]);
   assert.equal(profile.gates.coverage.report.format, "lcov");
   assert.equal(profile.gates.issues.ignoreExit, true);
   assert.match(profile.gates.duplication.command, /^npx --no-install jscpd \. --reporters json/);
+  assert.equal(profile.gates["dead-code"].report.format, "knip-json");
+  assert.equal(profile.gates["dead-code"].ignoreExit, true);
   assert.deepEqual(profile.tools.find((t) => t.name === "@vitest/coverage-v8").gate, ["crap", "coverage"]);
   assert.deepEqual(profile.tools.find((t) => t.name === "jscpd").install, ["npm install --save-dev jscpd@4"]);
+  assert.deepEqual(profile.tools.find((t) => t.name === "knip").install, ["npm install --save-dev knip@^6.44.1"]);
 });
 
 test("dotnet profile defines SARIF issues and a local jscpd install", () => {
@@ -281,4 +286,93 @@ test("verdictFor flags unavailable gates for human review and nodeProfile detect
   );
   const profile = buildProfile("node", root);
   assert.deepEqual(profile.gates.invariants, { tool: "invariants", command: "npm run invariants" });
+});
+
+test("parseKnipJson parses both v5 and v6 shapes for files, exports, types, enums, and dependencies", () => {
+  const report = JSON.stringify({
+    files: ["src/orphan-v5.ts"],
+    issues: [
+      {
+        file: "src/orphan-v6.ts",
+        files: [{ name: "src/orphan-v6.ts" }],
+        exports: [],
+        types: [],
+        dependencies: [],
+      },
+      {
+        file: "src/new.js",
+        exports: [{ name: "unusedFn", line: 12, col: 17 }],
+        types: [{ name: "UnusedType", line: 15, col: 18 }],
+        enumMembers: { Status: [{ name: "Stale", line: 18 }] },
+        dependencies: [],
+      },
+      {
+        file: "package.json",
+        dependencies: [{ name: "zod", line: 8 }],
+      },
+    ],
+  });
+  const items = parseKnipJson(report);
+  assert.deepEqual(
+    items.map((i) => `${i.kind}:${i.file}:${i.line}:${i.symbol}`),
+    [
+      "file:src/orphan-v5.ts:1:src/orphan-v5.ts",
+      "file:src/orphan-v6.ts:1:src/orphan-v6.ts",
+      "export:src/new.js:12:unusedFn",
+      "type:src/new.js:15:UnusedType",
+      "enumMember:src/new.js:18:Status.Stale",
+      "dependency:package.json:8:zod",
+    ],
+  );
+});
+
+test("evaluateDeadCode blocks changed files/lines and classifies untouched dead code as legacy", () => {
+  const items = [
+    { file: "src/new.js", line: 12, kind: "export", symbol: "unusedFn" },
+    { file: "src/new.js", line: 50, kind: "export", symbol: "oldExport" },
+    { file: "src/dead-new.js", line: 1, kind: "file", symbol: "src/dead-new.js" },
+    { file: "src/dead-old.js", line: 1, kind: "file", symbol: "src/dead-old.js" },
+  ];
+  const scope = new Map([["src/new.js", [[10, 19]]], ["src/dead-new.js", [[1, 20]]]]);
+  const result = evaluateDeadCode(items, scope, "knip");
+  assert.equal(result.status, "fail");
+  assert.equal(result.newDeadCode, 2);
+  assert.deepEqual(result.blocking.map((b) => b.key), [
+    "knip|src/new.js|export:unusedFn",
+    "knip|src/dead-new.js|file:src/dead-new.js",
+  ]);
+  assert.deepEqual(result.legacy.map((l) => l.key), [
+    "knip|src/new.js|export:oldExport",
+    "knip|src/dead-old.js|file:src/dead-old.js",
+  ]);
+});
+
+test("runGates runs dead-code gate with knip-json report and formats summary", () => {
+  const { root } = fixture({
+    "dead-code": {
+      tool: "knip",
+      command: "knip --reporter json",
+      captureStdout: true,
+      ignoreExit: true,
+      report: { path: "out/dead-code.json", format: "knip-json" },
+    },
+  });
+  const knipOut = JSON.stringify({
+    issues: [
+      { file: "src/new.js", exports: [{ name: "deadHelper", line: 12 }] },
+      { file: "src/old.js", exports: [{ name: "legacyHelper", line: 5 }] },
+    ],
+  });
+  const result = runGates({
+    root,
+    base: "main",
+    only: ["dead-code"],
+    run: () => ({ status: 1, stdout: knipOut, stderr: "" }),
+    git,
+  });
+  assert.equal(result.status, "fail");
+  assert.equal(result.gates["dead-code"].status, "fail");
+  assert.equal(result.gates["dead-code"].blocking.length, 1);
+  assert.equal(result.gates["dead-code"].legacy.length, 1);
+  assert.match(summaryMarkdown(result), /\| dead-code \| knip \| fail \| 1 dead-code item\(s\) in changed code \(maximum 0\); 1 in old code \|/);
 });

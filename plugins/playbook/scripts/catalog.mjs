@@ -92,6 +92,7 @@ function nodeProfile(root) {
       install: [],
     },
     npmTool("jscpd", "duplication", { installSpec: `jscpd@${JSCPD_MAJOR}`, major: JSCPD_MAJOR }),
+    npmTool("knip", "dead-code", { installSpec: "knip@^6.44.1" }),
   ];
   let coverageCommand;
   let mutationRunner;
@@ -159,6 +160,13 @@ function nodeProfile(root) {
         tool: "jscpd",
         command: `${exec} jscpd . --reporters json --output .playbook/local/reports/jscpd --silent --gitignore --ignore "${JSCPD_IGNORE}"`,
         report: { path: JSCPD_REPORT, format: "jscpd-json" },
+      },
+      "dead-code": {
+        tool: "knip",
+        command: `${exec} knip --reporter json --include files,exports,types,enumMembers,namespaceMembers,duplicates,dependencies --exclude devDependencies,binaries,unlisted,unresolved --no-config-hints`,
+        captureStdout: true,
+        ignoreExit: true,
+        report: { path: ".playbook/local/reports/dead-code.json", format: "knip-json" },
       },
       ...(pkg.scripts?.invariants
         ? { invariants: { tool: "invariants", command: "npm run invariants" } }

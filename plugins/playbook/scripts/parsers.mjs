@@ -254,6 +254,69 @@ export function parseJscpdJson(text, root = "") {
 
 export const DUPLICATION_PARSERS = { "jscpd-json": parseJscpdJson };
 
+const KNIP_LIST_KINDS = [
+  ["exports", "export"],
+  ["types", "type"],
+  ["duplicates", "duplicate"],
+  ["dependencies", "dependency"],
+];
+
+const KNIP_GROUPED_KINDS = [
+  ["enumMembers", "enumMember"],
+  ["namespaceMembers", "namespaceMember"],
+];
+
+function collectKnipGrouped(items, file, kind, value) {
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      items.push({ file, line: entry.line ?? 1, kind, symbol: entry.name ?? String(entry) });
+    }
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [parent, members] of Object.entries(value)) {
+    for (const member of members ?? []) {
+      const name = typeof member === "string" ? member : member.name;
+      items.push({ file, line: member?.line ?? 1, kind, symbol: `${parent}.${name}` });
+    }
+  }
+}
+
+// Knip `--reporter json` output (supports both v5 and v6 report shapes).
+export function parseKnipJson(text, root = "") {
+  const doc = parseJsonDocument(text, "{", "}");
+  const items = [];
+  const seenFiles = new Set();
+  for (const rawFile of doc.files ?? []) {
+    const file = normalizePath(typeof rawFile === "string" ? rawFile : rawFile.name, root);
+    seenFiles.add(file);
+    items.push({ file, line: 1, kind: "file", symbol: file });
+  }
+  for (const issue of doc.issues ?? []) {
+    const file = normalizePath(issue.file, root);
+    for (const f of issue.files ?? []) {
+      const deadFile = normalizePath(typeof f === "string" ? f : f.name ?? file, root);
+      if (!seenFiles.has(deadFile)) {
+        seenFiles.add(deadFile);
+        items.push({ file: deadFile, line: 1, kind: "file", symbol: deadFile });
+      }
+    }
+    for (const [field, kind] of KNIP_LIST_KINDS) {
+      for (const entry of issue[field] ?? []) {
+        const symbol = Array.isArray(entry) ? entry.map((e) => e.name).join(",") : entry.name ?? String(entry);
+        const line = Array.isArray(entry) ? entry[0]?.line ?? 1 : entry.line ?? 1;
+        items.push({ file, line, kind, symbol });
+      }
+    }
+    for (const [field, kind] of KNIP_GROUPED_KINDS) {
+      collectKnipGrouped(items, file, kind, issue[field]);
+    }
+  }
+  return items;
+}
+
+export const DEAD_CODE_PARSERS = { "knip-json": parseKnipJson };
+
 // Returns Map<file, Array<[start, end]>> of added or changed lines from `git diff -U0` output.
 export function parseUnifiedDiff(diff, root = "") {
   const changed = new Map();

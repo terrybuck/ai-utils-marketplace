@@ -1,7 +1,7 @@
 # Gates
 
-A Gate is an automated check that a slice must pass. Six gates exist: CRAP, mutation,
-coverage, issues, duplication, and optional invariants. Libraries and scripts run the gates.
+A Gate is an automated check that a slice must pass. Seven gates exist: CRAP, mutation,
+coverage, issues, duplication, dead-code, and optional invariants. Libraries and scripts run the gates.
 No agent computes or overrides a gate result by hand.
 
 ## Thresholds
@@ -15,6 +15,7 @@ These are fixed plugin defaults. They live in `scripts/gate.mjs`.
 | Coverage | 80% or more of the changed executable lines run in a test. |
 | Issues | The changed code has 0 issues at error severity. Warnings are reported but do not block. |
 | Duplication | 3% or less of the changed lines are in a duplicated block. |
+| Dead-code | The changed code introduces 0 unused files, exports, types, or runtime dependencies. |
 | Invariants | Optional project script (`npm run invariants`) exits with code 0. |
 
 The referee must flag any change to a threshold or to a toolchain file.
@@ -26,6 +27,7 @@ The referee must flag any change to a threshold or to a toolchain file.
 | Coverage | `@vitest/coverage-v8`, jest coverage, or `c8` (lcov report) | `coverlet.collector` (Cobertura report) |
 | Issues | `eslint` (JSON report). The repository must have an ESLint config. | `dotnet build` Roslyn analyzers (SARIF report) |
 | Duplication | `jscpd` (JSON report) | `jscpd`, installed under `.playbook/local/tools` |
+| Dead-code | `knip` (JSON report; excludes `devDependencies` and system `binaries`) | Roslyn rules (`IDE0051`/`IDE0052`/`CA1811`/`CA1812`) via `issues` SARIF gate |
 
 The issues gate reads the severity that the repository's own lint or analyzer rules set.
 A rule at warning severity does not block. To block a rule, raise it to error in the

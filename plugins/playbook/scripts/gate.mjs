@@ -22,6 +22,7 @@ import {
 import {
   COVERAGE_PARSERS,
   CRAP_PARSERS,
+  DEAD_CODE_PARSERS,
   DUPLICATION_PARSERS,
   ISSUES_PARSERS,
   MUTATION_PARSERS,
@@ -33,9 +34,9 @@ import {
 } from "./parsers.mjs";
 
 // Fixed plugin defaults. A change here is a threshold change and the referee must flag it.
-export const THRESHOLDS = { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3, invariants: 0 };
-export const GATE_NAMES = ["crap", "mutation", "coverage", "issues", "duplication", "invariants"];
-const OPTIONAL_GATES = new Set(["invariants"]);
+export const THRESHOLDS = { crap: 30, mutation: 80, coverage: 80, issues: 0, duplication: 3, "dead-code": 0, invariants: 0 };
+export const GATE_NAMES = ["crap", "mutation", "coverage", "issues", "duplication", "dead-code", "invariants"];
+const OPTIONAL_GATES = new Set(["dead-code", "invariants"]);
 
 const WHOLE_FILE = [[1, Number.MAX_SAFE_INTEGER]];
 const round = (n) => Math.round(n * 100) / 100;
@@ -269,6 +270,37 @@ export function evaluateDuplication({ clones, sources }, changed, tool = "duplic
   };
 }
 
+// items: [{ file, line, kind, symbol }]. Unused files block whenever the file is changed;
+// other unused symbols block when their line overlaps changed ranges.
+export function evaluateDeadCode(items, changed, tool = "dead-code") {
+  const blocking = [];
+  const legacy = [];
+  const seen = new Set();
+  for (const item of items) {
+    const key = `${tool}|${item.file}|${item.kind}:${item.symbol}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const isBlocking = item.kind === "file"
+      ? changed.has(item.file)
+      : overlaps(changed.get(item.file) ?? [], item.line, item.line);
+    const entry = {
+      key,
+      file: item.file,
+      symbol: `${item.kind}:${item.symbol}`,
+      line: item.line,
+      value: item.kind,
+    };
+    (isBlocking ? blocking : legacy).push(entry);
+  }
+  return {
+    status: blocking.length > 0 ? "fail" : "pass",
+    threshold: THRESHOLDS["dead-code"],
+    newDeadCode: blocking.length,
+    blocking,
+    legacy,
+  };
+}
+
 const GATE_RUNNERS = {
   crap: { parsers: CRAP_PARSERS, merge: (parts) => parts.flat(), evaluate: evaluateCrap },
   mutation: { parsers: MUTATION_PARSERS, merge: (parts) => parts.flat(), evaluate: evaluateMutation },
@@ -292,6 +324,7 @@ const GATE_RUNNERS = {
     }),
     evaluate: evaluateDuplication,
   },
+  "dead-code": { parsers: DEAD_CODE_PARSERS, merge: (parts) => parts.flat(), evaluate: evaluateDeadCode },
 };
 
 function loadContext(root, stateRoot) {
@@ -492,6 +525,9 @@ function detailFor(name, g) {
   }
   if (name === "duplication") {
     return `${g.changedDuplication ?? "n/a"}% of changed lines duplicated (maximum ${g.threshold}%); ${legacy}`;
+  }
+  if (name === "dead-code") {
+    return `${g.newDeadCode ?? g.blocking.length} dead-code item(s) in changed code (maximum ${g.threshold}); ${legacy}`;
   }
   if (name === "invariants") {
     return g.status === "pass" ? "all architectural invariants passed" : `${g.blocking.length} invariant failure(s): ${g.reason ?? ""}`;

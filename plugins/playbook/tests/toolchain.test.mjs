@@ -127,6 +127,7 @@ test("setup installs missing tools, writes both files, and lists what it install
     "crap4js",
     "eslint",
     "jscpd",
+    "knip",
   ]);
   const toolchain = JSON.parse(readFileSync(join(root, ".playbook/toolchain.json"), "utf8"));
   assert.equal(toolchain.stack, "node");
@@ -146,7 +147,7 @@ test("setup skips tools that already exist and keeps the installed list", () => 
   const second = fakeRun(root);
   const result = setup({ root, stateRoot, run: second.run });
   assert.deepEqual(second.calls, []);
-  assert.equal(result.installedByPlaybook.length, 6);
+  assert.equal(result.installedByPlaybook.length, 7);
 });
 
 test("setup marks a gate unavailable when an install fails", () => {

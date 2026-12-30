@@ -9,6 +9,7 @@ A collection of AI plugins.
 | review | Standalone role-based AI code review plugin with Jev per-file attention routing (`route` mode default), 3 specialist reviewers (`spec-reviewer`, `security-reviewer`, `test-reviewer`), `verifier` precision filter, 1-attempt auto-fix loop, and zero-model `review-watch.mjs` polling. |
 | code-quality | Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target via `PreToolUse` nudge) and self-documenting code with minimal comments. |
 | user-interaction | Skills for agent-to-user interaction, written in Simplified Technical English: `humans_are_dumb` checks claims in the prompt against evidence, `I_make_no_assumptions` asks when a request is not clear, and `presenting-options` shows each option with pros, cons, and a preference percentage. |
+| linkedin-posts | Drafts, revises, and paste-safely formats LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, `▸ ` glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking. |
 
 ## Install
 

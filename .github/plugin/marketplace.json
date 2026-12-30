@@ -68,6 +68,15 @@
         "./skills/I_make_no_assumptions",
         "./skills/presenting-options"
       ]
+    },
+    {
+      "name": "linkedin-posts",
+      "source": "linkedin-posts",
+      "description": "Draft, revise, and paste-safely format LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking.",
+      "version": "0.1.0",
+      "skills": [
+        "./skills/linkedin-posts"
+      ]
     }
   ]
 }

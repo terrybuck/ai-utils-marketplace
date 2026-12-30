@@ -1,0 +1,25 @@
+{
+  "name": "linkedin-posts",
+  "displayName": "LinkedIn Posts",
+  "description": "Draft, revise, and paste-safely format LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking.",
+  "version": "0.1.0",
+  "author": {
+    "name": "terry.buck"
+  },
+  "license": "MIT",
+  "keywords": [
+    "linkedin",
+    "writing",
+    "skills",
+    "formatting",
+    "clipboard",
+    "knowledge-graph"
+  ],
+  "suggestedPrompts": [
+    "Draft a LinkedIn post from our recent Knowledge Graph progress",
+    "Reformat this draft for clean paste into LinkedIn and load it to my clipboard"
+  ],
+  "skills": [
+    "./skills/linkedin-posts"
+  ]
+}

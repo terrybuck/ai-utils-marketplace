@@ -32,6 +32,11 @@
       "name": "user-interaction",
       "source": "./plugins/user-interaction",
       "description": "Skills for agent-to-user interaction: check claims against evidence, ask when unclear, present options, and write human-facing UI and summaries in plain English."
+    },
+    {
+      "name": "linkedin-posts",
+      "source": "./plugins/linkedin-posts",
+      "description": "Draft, revise, and paste-safely format LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking."
     }
   ]
 }

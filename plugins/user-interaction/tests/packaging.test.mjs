@@ -34,6 +34,7 @@ test("plugin manifest, Claude mirror, and marketplace entry agree", async () => 
     "./skills/humans_are_dumb",
     "./skills/I_make_no_assumptions",
     "./skills/presenting-options",
+    "./skills/human-readable",
   ]);
   assert.deepEqual(await json(".claude-plugin/plugin.json"), plugin);
 

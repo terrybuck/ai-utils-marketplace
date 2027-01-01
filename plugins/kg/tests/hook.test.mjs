@@ -595,6 +595,26 @@ test("SessionStart briefs each child from its own server and exports no shared K
     }
   }));
 
+test("SessionStart still serves healthy children next to a malformed or untrusted config url", () =>
+  withMultiRepoSession(async ({ dir, envFile, send }) => {
+    const server = await startKgServer();
+    try {
+      makeChildRepo(dir, "alpha", { url: server.url });
+      makeChildRepo(dir, "broken", { url: 123 });
+      makeChildRepo(dir, "untrusted", { url: "http://untrusted.invalid" });
+
+      const context = (await send("SessionStart")).hookSpecificOutput.additionalContext;
+
+      assert.match(context, /LIVE alpha/);
+      assert.match(context, /untrusted task/);
+      const exported = readFileSync(envFile, "utf8");
+      assert.match(exported, /export PATH=/);
+      assert.doesNotMatch(exported, /KG_URL/);
+    } finally {
+      server.close();
+    }
+  }));
+
 test("SessionStart uses the snapshot of a child whose server graph is missing or behind", () =>
   withMultiRepoSession(async ({ dir, send }) => {
     const server = await startKgServer({ graphs: [{ graph: "alpha", db_last_seq: 3 }, { graph: "beta", db_last_seq: 1 }] });

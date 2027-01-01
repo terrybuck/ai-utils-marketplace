@@ -166,7 +166,7 @@ async function findOrBootstrapKg(conns, env) {
 async function connectKg({ configUrls, harness, env }) {
   const conns = await Promise.all(configUrls.map((configUrl) => resolveConnection({ configUrl, env })));
   const kgBin = await findOrBootstrapKg(conns, env);
-  if (conns.every((conn) => conn.trusted)) {
+  if (conns.some((conn) => conn.trusted)) {
     const urls = new Set(conns.map((conn) => conn.url));
     exportSessionEnv({
       envFile: env.CLAUDE_ENV_FILE,
@@ -218,12 +218,17 @@ function briefChildWorkspace({ workspace, conn, kgBin, env, remainingMs }) {
   return [...lines, brief].join("\n");
 }
 
+// One malformed config must not stop the briefs of the other repositories.
+function configUrlOf({ config }) {
+  return typeof config?.url === "string" ? config.url : null;
+}
+
 async function briefChildWorkspaces({ workspaces, harness, env, startedMs }) {
-  const configUrls = [...new Set(workspaces.map((workspace) => workspace.config?.url || null))];
+  const configUrls = [...new Set(workspaces.map(configUrlOf))];
   const { conns, kgBin } = await connectKg({ configUrls, harness, env });
   const maxChars = Math.floor(MULTI_REPO_TOTAL_CHARS / workspaces.length);
   const sections = workspaces.map((workspace) => {
-    const conn = conns[configUrls.indexOf(workspace.config?.url || null)];
+    const conn = conns[configUrls.indexOf(configUrlOf(workspace))];
     const remainingMs = MULTI_REPO_DEADLINE_MS - (Date.now() - startedMs);
     return clipSection(briefChildWorkspace({ workspace, conn, kgBin, env, remainingMs }), maxChars);
   });

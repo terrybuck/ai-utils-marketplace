@@ -1,1 +1,42 @@
-../.github/plugin/marketplace.json
+{
+  "name": "ai-utils-marketplace",
+  "owner": {
+    "name": "terrybuck"
+  },
+  "metadata": {
+    "description": "AI utils marketplace",
+    "version": "1.1.0"
+  },
+  "plugins": [
+    {
+      "name": "playbook",
+      "source": "./plugins/playbook",
+      "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures"
+    },
+    {
+      "name": "kg",
+      "source": "./plugins/kg",
+      "description": "Automatic Knowledge Graph hooks and skills for local and remote sessions: auto-pulls kg brief on session start (with offline snapshot fallback), detects missing/empty graphs and git drift to nudge ingestion, and reminds agents to record progress on commits and session stop."
+    },
+    {
+      "name": "review",
+      "source": "./plugins/review",
+      "description": "Standalone role-based AI code review plugin: Jev per-file attention routing (route mode default), 3 rubric-scoped specialist reviewers (spec, security, test), verifier precision filter, 1-attempt auto-fix loop, and zero-model review-watch polling."
+    },
+    {
+      "name": "code-quality",
+      "source": "./plugins/code-quality",
+      "description": "Always-on code quality steering: small stackable PRs (soft ~200 non-test LOC target), self-documenting code with minimal comments, and dependency safety checks before installing packages."
+    },
+    {
+      "name": "user-interaction",
+      "source": "./plugins/user-interaction",
+      "description": "Skills for agent-to-user interaction: check claims against evidence, ask when unclear, present options, and write human-facing UI and summaries in plain English."
+    },
+    {
+      "name": "linkedin-posts",
+      "source": "./plugins/linkedin-posts",
+      "description": "Draft, revise, and paste-safely format LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking."
+    }
+  ]
+}

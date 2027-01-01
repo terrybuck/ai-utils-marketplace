@@ -1,1 +1,26 @@
-../plugin.json
+{
+  "name": "playbook",
+  "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee   verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures.",
+  "version": "0.4.0-beta.3",
+  "author": {
+    "name": "terry.buck"
+  },
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "tdd",
+    "crap",
+    "mutation-testing",
+    "github-adrs",
+    "orchestrator"
+  ],
+  "agents": [
+    "./agents/gm.agent.md",
+    "./agents/coach.agent.md",
+    "./agents/player.agent.md",
+    "./agents/referee.agent.md",
+    "./agents/code-reviewer.agent.md",
+    "./agents/test-reviewer.agent.md",
+    "./agents/enforcer.agent.md"
+  ]
+}

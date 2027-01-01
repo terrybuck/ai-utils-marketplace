@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node --test \"plugins/*/tests/*.test.mjs\" \"skills/*/tests/*.test.mjs\" \"scripts/tests/*.test.mjs\"",
     "lint": "eslint .",
-        "version-gate": "node scripts/version-gate.mjs",
+    "eval:gate": "node scripts/eval-gate.mjs",
+    "version-gate": "node scripts/version-gate.mjs",
     "gates": "node plugins/playbook/scripts/gate.mjs run --base main",
     "gates:verdict": "node plugins/playbook/scripts/gate.mjs verdict",
     "gates:summary": "node plugins/playbook/scripts/gate.mjs summary"
@@ -28,5 +29,15 @@
     "crap4js": "^1.0.1-beta.8",
     "eslint": "^10.16.0",
     "jscpd": "^4.3.0"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.25",
+      "qs": "^6.16.1"
+    },
+    "test-exclude": {
+      "glob": "^15.0.14",
+      "minimatch": "^11.0.25"
+    }
   }
 }

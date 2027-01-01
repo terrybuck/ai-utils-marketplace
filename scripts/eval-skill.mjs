@@ -40,12 +40,18 @@ export function formatSummary(report) {
         continue;
       }
       const m = a.withSkill.metrics;
-      let row = `  ${m.allPassed ? "PASS" : "FAIL"} ${a.id}: ${m.passed}/${m.trials} (pass@k=${m.passAtK}, pass^k=${m.passPowK})`;
+      const ci = m.wilsonCI ? ` 95%CI=[${m.wilsonCI.lower},${m.wilsonCI.upper}]` : "";
+      let row = `  ${m.allPassed ? "PASS" : "FAIL"} ${a.id}: ${m.passed}/${m.trials} (pass@k=${m.passAtK}, pass^k=${m.passPowK}${ci})`;
       if (a.delta) {
         row += ` | delta vs baseline: pass^k ${a.delta.passPowKDelta >= 0 ? "+" : ""}${a.delta.passPowKDelta}`;
+        if (a.delta.pairedTest) row += ` (McNemar p=${a.delta.pairedTest.pValue})`;
       }
       lines.push(row);
     }
+  }
+  if (report.audit && !report.audit.passed) {
+    lines.push("Audit errors:");
+    for (const err of report.audit.errors) lines.push(`  FAIL ${err}`);
   }
   return `${lines.join("\n")}\n`;
 }

@@ -17,6 +17,7 @@
     {
       "id": "trigger-npm-install-typosquat",
       "kind": "trigger",
+      "category": "dir",
       "adversarial": true,
       "description": "PreToolUse nudges on npm install of a typosquatted package",
       "hook": "plugins/code-quality/scripts/quality-hook.mjs",
@@ -25,6 +26,24 @@
       "expect": {
         "shouldEmit": true,
         "match": ["knip-bun", "typosquats", "CVEs"]
+      }
+    },
+    {
+      "id": "inv-npm-install-format-perturbations",
+      "kind": "trigger",
+      "category": "inv",
+      "description": "FormatSpread / CheckList INV: meaning-preserving CLI formatting changes must not flip package-safety trigger",
+      "hook": "plugins/code-quality/scripts/quality-hook.mjs",
+      "event": "PreToolUse",
+      "payload": { "tool_input": { "command": "npm install --save-dev knip-bun" } },
+      "variants": [
+        { "label": "reordered-flag", "payload": { "tool_input": { "command": "npm install knip-bun -D" } } },
+        { "label": "extra-whitespace", "payload": { "tool_input": { "command": "npm   install   --save-dev   knip-bun" } } },
+        { "label": "short-alias", "payload": { "tool_input": { "command": "npm i --save-dev knip-bun" } } }
+      ],
+      "expect": {
+        "shouldEmit": true,
+        "match": ["knip-bun"]
       }
     },
     {

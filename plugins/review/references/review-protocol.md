@@ -18,7 +18,7 @@ Deterministic gates (`gate.mjs`, tests, lint, coverage, duplication, CRAP, invar
 
 ### Stage 2 — Specialist Review, Verifier Filter, and 1-Attempt Auto-Fix
 1. Worker sessions or `kg-factory` runners poll `scripts/review-watch.mjs --fail-if-pending` (zero LLM cost).
-2. Claim a PR with `review:in-progress` before invoking reviewers.
+2. Claim a PR with `review:in-progress` before invoking reviewers. If the review fails or new commits arrive, run `review-watch.mjs --release <pr>` so the PR returns to the queue.
 3. Run only the queued specialist role(s) (`spec-reviewer`, `security-reviewer`, `test-reviewer`) with the repo's `.review/rules.json` invariants overlay and `focusManifest`.
 4. Pass all raw findings through `verifier.agent.md` to produce one consolidated review.
 

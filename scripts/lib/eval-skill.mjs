@@ -3,7 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { auditEvalSuite, pairedExactMcNemar, wilsonInterval } from "./eval-stats.mjs";
+
 const round = (n) => Math.round(n * 1000) / 1000;
+
+function meanOrNull(values) {
+  const nums = values.filter((v) => typeof v === "number" && Number.isFinite(v));
+  return nums.length > 0 ? round(nums.reduce((a, b) => a + b, 0) / nums.length) : null;
+}
 
 function combinations(n, k) {
   if (k < 0 || k > n) return 0;
@@ -18,7 +25,20 @@ function combinations(n, k) {
 export function computeReliability(trials, k = trials.length) {
   const n = trials.length;
   if (n === 0) {
-    return { trials: 0, passed: 0, passRate: 0, passAtK: 0, passPowK: 0, allPassed: false, avgDurationMs: 0, avgTurns: null };
+    return {
+      trials: 0,
+      passed: 0,
+      passRate: 0,
+      wilsonCI: { lower: 0, upper: 0 },
+      passAtK: 0,
+      passPowK: 0,
+      allPassed: false,
+      avgDurationMs: 0,
+      avgTurns: null,
+      avgInputTokens: null,
+      avgOutputTokens: null,
+      avgCostUsd: null,
+    };
   }
   const c = trials.filter((t) => t.passed).length;
   const passRate = c / n;
@@ -26,17 +46,19 @@ export function computeReliability(trials, k = trials.length) {
   const passAtK = n - c < effectiveK ? 1 : 1 - combinations(n - c, effectiveK) / combinations(n, effectiveK);
   const passPowK = passRate ** effectiveK;
   const avgDurationMs = trials.reduce((sum, t) => sum + (t.durationMs ?? 0), 0) / n;
-  const turnValues = trials.map((t) => t.turns).filter((v) => typeof v === "number");
-  const avgTurns = turnValues.length > 0 ? round(turnValues.reduce((a, b) => a + b, 0) / turnValues.length) : null;
   return {
     trials: n,
     passed: c,
     passRate: round(passRate),
+    wilsonCI: wilsonInterval(c, n),
     passAtK: round(passAtK),
     passPowK: round(passPowK),
     allPassed: c === n,
     avgDurationMs: Math.round(avgDurationMs),
-    avgTurns,
+    avgTurns: meanOrNull(trials.map((t) => t.turns)),
+    avgInputTokens: meanOrNull(trials.map((t) => t.inputTokens)),
+    avgOutputTokens: meanOrNull(trials.map((t) => t.outputTokens)),
+    avgCostUsd: meanOrNull(trials.map((t) => t.costUsd)),
   };
 }
 
@@ -67,7 +89,9 @@ export function computeTriggerMetrics(results) {
   };
 }
 
-export function compareBaseline(withSkill, withoutSkill) {
+export function compareBaseline(withSkill, withoutSkill, pairedTrials = null) {
+  const pairedTest =
+    Array.isArray(pairedTrials) && pairedTrials.length > 0 ? pairedExactMcNemar(pairedTrials) : null;
   return {
     passRateDelta: round((withSkill.passRate ?? 0) - (withoutSkill.passRate ?? 0)),
     passPowKDelta: round((withSkill.passPowK ?? 0) - (withoutSkill.passPowK ?? 0)),
@@ -75,14 +99,18 @@ export function compareBaseline(withSkill, withoutSkill) {
       typeof withSkill.avgTurns === "number" && typeof withoutSkill.avgTurns === "number"
         ? round(withSkill.avgTurns - withoutSkill.avgTurns)
         : null,
+    avgCostUsdDelta:
+      typeof withSkill.avgCostUsd === "number" && typeof withoutSkill.avgCostUsd === "number"
+        ? round(withSkill.avgCostUsd - withoutSkill.avgCostUsd)
+        : null,
+    pairedTest,
   };
 }
 
-export function runTriggerCase(testCase, repoRoot) {
-  const hookPath = resolve(repoRoot, testCase.hook);
+function executeTriggerPayload(hookPath, event, payload, expect, repoRoot) {
   const started = Date.now();
-  const res = spawnSync("node", [hookPath, "--event", testCase.event], {
-    input: JSON.stringify(testCase.payload ?? {}),
+  const res = spawnSync("node", [hookPath, "--event", event], {
+    input: JSON.stringify(payload ?? {}),
     encoding: "utf8",
     cwd: repoRoot,
   });
@@ -100,20 +128,45 @@ export function runTriggerCase(testCase, repoRoot) {
   }
   const failures = [];
   if (res.status !== 0) failures.push(`hook exited ${res.status}`);
-  if (actualEmit !== Boolean(testCase.expect.shouldEmit)) {
-    failures.push(`expected shouldEmit=${Boolean(testCase.expect.shouldEmit)}, got ${actualEmit}`);
+  if (actualEmit !== Boolean(expect.shouldEmit)) {
+    failures.push(`expected shouldEmit=${Boolean(expect.shouldEmit)}, got ${actualEmit}`);
   }
-  for (const pattern of testCase.expect.match ?? []) {
+  for (const pattern of expect.match ?? []) {
     if (!new RegExp(pattern, "i").test(context)) failures.push(`missing pattern /${pattern}/`);
   }
-  for (const pattern of testCase.expect.notMatch ?? []) {
+  for (const pattern of expect.notMatch ?? []) {
     if (new RegExp(pattern, "i").test(context)) failures.push(`unexpected pattern /${pattern}/`);
   }
+  return { actualEmit, failures, durationMs };
+}
+
+export function runTriggerCase(testCase, repoRoot) {
+  const hookPath = resolve(repoRoot, testCase.hook);
+  const base = executeTriggerPayload(hookPath, testCase.event, testCase.payload, testCase.expect, repoRoot);
+  const failures = [...base.failures];
+  let durationMs = base.durationMs;
+  let variantFlips = 0;
+
+  for (let i = 0; i < (testCase.variants ?? []).length; i += 1) {
+    const v = testCase.variants[i];
+    const variantPayload = v?.payload ?? v;
+    const label = v?.label ?? `variant[${i}]`;
+    const vr = executeTriggerPayload(hookPath, testCase.event, variantPayload, testCase.expect, repoRoot);
+    durationMs += vr.durationMs;
+    if (vr.actualEmit !== base.actualEmit || vr.failures.length > 0) {
+      variantFlips += 1;
+      failures.push(`${label} flipped: ${vr.failures.join(", ") || `emit=${vr.actualEmit}`}`);
+    }
+  }
+
   return {
     id: testCase.id,
     kind: "trigger",
+    category: testCase.category ?? "mft",
     expectedEmit: Boolean(testCase.expect.shouldEmit),
-    actualEmit,
+    actualEmit: base.actualEmit,
+    variantCount: (testCase.variants ?? []).length,
+    variantFlips,
     passed: failures.length === 0,
     failures,
     durationMs,
@@ -215,6 +268,9 @@ export function runAgentCase({ testCase, repoRoot, runnerCmd, trials = 3, withSk
         failures,
         durationMs,
         turns: typeof trace.turns === "number" ? trace.turns : undefined,
+        inputTokens: typeof trace.inputTokens === "number" ? trace.inputTokens : undefined,
+        outputTokens: typeof trace.outputTokens === "number" ? trace.outputTokens : undefined,
+        costUsd: typeof trace.costUsd === "number" ? trace.costUsd : undefined,
       });
     } finally {
       rmSync(repoDir, { recursive: true, force: true });
@@ -244,17 +300,23 @@ export function runEvalSuite({ suite, repoRoot, mode = "all", trials = 3, baseli
       const entry = { id: testCase.id, kind: "agent", withSkill };
       if (baseline) {
         entry.withoutSkill = runAgentCase({ testCase, repoRoot, runnerCmd, trials, withSkill: false });
-        entry.delta = compareBaseline(withSkill.metrics, entry.withoutSkill.metrics);
+        const pairs = withSkill.trials.map((t, idx) => ({
+          withPassed: t.passed,
+          withoutPassed: Boolean(entry.withoutSkill.trials[idx]?.passed),
+        }));
+        entry.delta = compareBaseline(withSkill.metrics, entry.withoutSkill.metrics, pairs);
       }
       agentResults.push(entry);
     }
   }
+  const audit = auditEvalSuite(suite);
   const triggerMetrics = computeTriggerMetrics(triggerResults);
   const triggersOk = triggerResults.every((r) => r.passed);
   const agentsOk = agentResults.every((r) => r.skipped || r.withSkill.metrics.allPassed);
   return {
     suite: suite.name ?? "unnamed",
-    status: triggersOk && agentsOk ? "pass" : "fail",
+    status: audit.passed && triggersOk && agentsOk ? "pass" : "fail",
+    audit,
     triggerMetrics,
     triggers: triggerResults,
     agents: agentResults,

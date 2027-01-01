@@ -13,7 +13,7 @@
       "name": "playbook",
       "source": "playbook",
       "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures",
-      "version": "0.4.0-beta.2",
+      "version": "0.4.0-beta.3",
       "agents": [
         "./agents/gm.agent.md",
         "./agents/coach.agent.md",
@@ -68,6 +68,15 @@
         "./skills/I_make_no_assumptions",
         "./skills/presenting-options",
         "./skills/human-readable"
+      ]
+    },
+    {
+      "name": "linkedin-posts",
+      "source": "linkedin-posts",
+      "description": "Draft, revise, and paste-safely format LinkedIn posts in a natural human engineering voice (no em-dashes, no fluff) with Unicode bold, glyph bullets, single-blank-line whitespace, plain UTF-8 Windows clipboard delivery, and Knowledge Graph tracking.",
+      "version": "0.1.0",
+      "skills": [
+        "./skills/linkedin-posts"
       ]
     }
   ]

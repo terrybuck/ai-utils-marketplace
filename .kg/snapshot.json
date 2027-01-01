@@ -1,12 +1,39 @@
 {
   "graph": "ai_utils",
-  "last_seq": 134,
-  "generated_at": "2026-12-26T16:14:05.169Z",
+  "last_seq": 141,
+  "generated_at": "2026-12-26T17:08:32.901Z",
   "counts": {
-    "nodes": 64,
-    "edges": 91
+    "nodes": 67,
+    "edges": 95
   },
   "nodes": [
+    {
+      "id": "act:ai-empirical-eval-gate",
+      "label": "Action",
+      "props": {
+        "acceptance_criteria": [
+          "scripts/lib/eval-stats.mjs implements Wilson CI, paired exact McNemar, power MDE, and fail-closed uncalibrated-judge audit",
+          "scripts/lib/eval-skill.mjs executes invariance variants with flip counting and tracks inputTokens/outputTokens/costUsd separately",
+          "scripts/eval-gate.mjs discovers evals/*/cases.json and emits GitHub step summary markdown",
+          ".github/workflows/gates.yml runs eval-gate on PR and push"
+        ],
+        "completed_at": "2026-12-26T17:08:01.916Z",
+        "created_at": "2026-12-26T17:08:01.710Z",
+        "created_by": "agent:antigravity",
+        "description": "Implements optimizing_ai dec:ai-repo-testing-gate in ai-utils-marketplace: adds scripts/lib/eval-stats.mjs (Wilson 95% CI, paired exact McNemar test, 80%-power MDE check, BetterBench/CheckList/PPI judge-calibration suite audit), upgrades scripts/lib/eval-skill.mjs with FormatSpread/CheckList INV variant perturbation checks and separate token/cost tracking, adds scripts/eval-gate.mjs CI runner, and wires it into .github/workflows/gates.yml.",
+        "evidence": "Branch feat/empirical-eval-gate: added scripts/lib/eval-stats.mjs and scripts/eval-gate.mjs, upgraded scripts/lib/eval-skill.mjs, scripts/eval-skill.mjs, evals/code-quality/cases.json, package.json, and .github/workflows/gates.yml; 11/11 eval-skill tests pass, eval-gate PASS (10/10 triggers, precision=1, recall=1, 0 variant flips, audit PASS), version-gate PASS.",
+        "id": "act:ai-empirical-eval-gate",
+        "kind": "slice",
+        "origin": "agent",
+        "priority": "p1",
+        "status": "done",
+        "status_rationale": "Empirical eval gate implemented, wired into gates.yml, and verified on branch feat/empirical-eval-gate",
+        "title": "Wire 5-check empirical AI eval gate (invariance, Wilson CI, McNemar, power MDE, judge-calibration audit) into CI",
+        "updated_at": "2026-12-26T17:08:01.916Z",
+        "updated_by": "agent:antigravity",
+        "valid_from": "2026-12-26T17:08:01.710Z"
+      }
+    },
     {
       "id": "act:antigravity-kg-plugin-install",
       "label": "Action",
@@ -860,6 +887,22 @@
       }
     },
     {
+      "id": "art:eval-gate",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-26T17:08:01.738Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:eval-gate",
+        "kind": "gate",
+        "path": "scripts/eval-gate.mjs",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-26T17:08:01.738Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
       "id": "art:eval-skill-harness",
       "label": "Artifact",
       "props": {
@@ -872,6 +915,22 @@
         "status": "active",
         "summary": "",
         "updated_at": "2026-12-26T16:14:04.361Z",
+        "updated_by": "agent:antigravity"
+      }
+    },
+    {
+      "id": "art:eval-stats",
+      "label": "Artifact",
+      "props": {
+        "created_at": "2026-12-26T17:08:01.768Z",
+        "created_by": "agent:antigravity",
+        "gate_status": "unknown",
+        "id": "art:eval-stats",
+        "kind": "file",
+        "path": "scripts/lib/eval-stats.mjs",
+        "status": "active",
+        "summary": "",
+        "updated_at": "2026-12-26T17:08:01.768Z",
         "updated_by": "agent:antigravity"
       }
     },
@@ -1337,6 +1396,45 @@
     }
   ],
   "edges": [
+    {
+      "src": "act:ai-empirical-eval-gate",
+      "type": "PART_OF",
+      "dst": "phase:skills-and-distribution",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T17:08:01.710Z"
+      }
+    },
+    {
+      "src": "act:ai-empirical-eval-gate",
+      "type": "TOUCHES",
+      "dst": "art:eval-gate",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T17:08:01.801Z",
+        "updated_at": "2026-12-26T17:08:01.801Z"
+      }
+    },
+    {
+      "src": "act:ai-empirical-eval-gate",
+      "type": "TOUCHES",
+      "dst": "art:eval-skill-harness",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T17:08:01.866Z",
+        "updated_at": "2026-12-26T17:08:01.866Z"
+      }
+    },
+    {
+      "src": "act:ai-empirical-eval-gate",
+      "type": "TOUCHES",
+      "dst": "art:eval-stats",
+      "props": {
+        "actor": "agent:antigravity",
+        "created_at": "2026-12-26T17:08:01.832Z",
+        "updated_at": "2026-12-26T17:08:01.832Z"
+      }
+    },
     {
       "src": "act:automate-kg-librarian-watcher",
       "type": "DEPENDS_ON",

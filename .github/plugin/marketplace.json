@@ -13,7 +13,7 @@
       "name": "playbook",
       "source": "playbook",
       "description": "ADR-driven vertical slices: coach plans, player builds with TDD, referee verifies with CRAP, mutation, coverage, issues, and duplication gates and a GO/NO-GO verdict, enforcer fixes failures",
-      "version": "0.4.0-beta.2",
+      "version": "0.4.0-beta.3",
       "agents": [
         "./agents/gm.agent.md",
         "./agents/coach.agent.md",
@@ -61,12 +61,13 @@
     {
       "name": "user-interaction",
       "source": "user-interaction",
-      "description": "Skills for agent-to-user interaction: check claims in the prompt against evidence, ask when a request is not clear, and present options with pros, cons, and preference percentages.",
-      "version": "0.1.0",
+      "description": "Skills for agent-to-user interaction: check claims against evidence, ask when unclear, present options, and write human-facing UI and summaries in plain English.",
+      "version": "0.2.0",
       "skills": [
         "./skills/humans_are_dumb",
         "./skills/I_make_no_assumptions",
-        "./skills/presenting-options"
+        "./skills/presenting-options",
+        "./skills/human-readable"
       ]
     }
   ]

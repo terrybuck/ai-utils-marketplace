@@ -9,7 +9,7 @@ const readJson = async (path) => JSON.parse(await read(path));
 
 const pluginJson = await readJson("plugin.json");
 
-test("plugin.json lists existing agents and the Claude manifest points to it", async () => {
+test("plugin.json lists existing agents and .claude-plugin/plugin.json matches", async () => {
   assert.equal(pluginJson.name, "playbook");
   assert.deepEqual(
     pluginJson.agents.map((a) => a.split("/").pop()),
@@ -24,7 +24,7 @@ test("plugin.json lists existing agents and the Claude manifest points to it", a
     ],
   );
   for (const agent of pluginJson.agents) assert.ok(existsSync(new URL(agent, root)), agent);
-  assert.equal((await read(".claude-plugin/plugin.json")).trim(), "../plugin.json");
+  assert.deepEqual(await readJson(".claude-plugin/plugin.json"), pluginJson);
 });
 
 test("marketplace entry matches plugin.json", async () => {

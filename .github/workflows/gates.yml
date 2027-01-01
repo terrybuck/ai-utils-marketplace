@@ -42,10 +42,13 @@ jobs:
 
       - name: AI eval gate (deterministic, invariance & suite audit)
         run: |
-          node scripts/eval-gate.mjs --format markdown | tee /tmp/eval-gate.md
+          status=0
+          node scripts/eval-gate.mjs --format markdown > /tmp/eval-gate.md || status=$?
+          cat /tmp/eval-gate.md
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
             cat /tmp/eval-gate.md >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit "$status"
 
       - name: Plugin version gate
         if: github.event_name == 'pull_request'

@@ -475,3 +475,96 @@ test("Jev score gates weak triggers and receives metadata only", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function makeChildRepo(parent, name, { graph = name, title = `${name} task`, ignored = false, events = 1 } = {}) {
+  const kgDir = join(parent, name, ".kg");
+  mkdirSync(kgDir, { recursive: true });
+  writeFileSync(join(kgDir, "config.json"), JSON.stringify({ graph }));
+  const action = { id: `act:${name}`, label: "Action", props: { id: `act:${name}`, title, status: "in_progress" } };
+  writeFileSync(join(kgDir, "snapshot.json"), JSON.stringify({ nodes: [action], edges: [] }));
+  const event = JSON.stringify({ seq: 1, ts: "2026-06-01T00:00:00Z", op: "upsert_action" });
+  writeFileSync(join(kgDir, "events.jsonl"), `${event}\n`.repeat(events));
+  if (ignored) writeFileSync(join(parent, name, ".kgignore"), "");
+}
+
+test("SessionStart briefs every child repository when started in their parent folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-"));
+  try {
+    makeChildRepo(dir, "beta");
+    makeChildRepo(dir, "alpha");
+    makeChildRepo(dir, "hidden", { ignored: true });
+    mkdirSync(join(dir, "no-graph"));
+
+    const out = runHook("SessionStart", { session_id: "multi", cwd: dir }, { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } });
+    const context = out.hookSpecificOutput.additionalContext;
+
+    assert.match(context, /holds 2 repositories/);
+    assert.match(context, /act:alpha: alpha task[\s\S]*act:beta: beta task/);
+    assert.doesNotMatch(context, /hidden|no-graph/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart briefs a graph once when a renamed repository still claims it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-dup-"));
+  try {
+    makeChildRepo(dir, "new-name", { graph: "shared", events: 3 });
+    makeChildRepo(dir, "old-name", { graph: "shared", events: 1 });
+
+    const out = runHook("SessionStart", { session_id: "multi-dup", cwd: dir }, { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } });
+    const context = out.hookSpecificOutput.additionalContext;
+
+    assert.match(context, /new-name task/);
+    assert.doesNotMatch(context, /old-name/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart pulls live child briefs without syncing their .kg folders", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-live-"));
+  const home = mkdtempSync(join(tmpdir(), "kg-hook-multi-home-"));
+  const server = createServer((req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"status":"ok"}');
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    makeChildRepo(dir, "alpha");
+    makeChildRepo(dir, "beta");
+    const binDir = join(home, ".local", "bin");
+    const calls = join(home, "calls.log");
+    mkdirSync(binDir, { recursive: true });
+    const kgBin = join(binDir, "kg");
+    writeFileSync(kgBin, `#!/bin/sh\necho "$1" >> "${calls}"\necho "LIVE $(basename "$PWD")"\n`);
+    chmodSync(kgBin, 0o755);
+
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const out = await runHookAsync("SessionStart", { session_id: "multi-live", cwd: dir }, { cwd: dir, env: { HOME: home, KG_URL: url, PATH: `${binDir}:${process.env.PATH}` } });
+    const context = out.hookSpecificOutput.additionalContext;
+
+    assert.match(context, /LIVE alpha[\s\S]*LIVE beta/);
+    assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), ["brief", "brief"]);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("SessionStart clips long child briefs so the output stays in the session context", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-long-"));
+  try {
+    for (const name of ["a", "b", "c", "d"]) makeChildRepo(dir, name, { title: "x".repeat(5000) });
+
+    const out = runHook("SessionStart", { session_id: "multi-long", cwd: dir }, { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } });
+    const context = out.hookSpecificOutput.additionalContext;
+
+    assert.ok(context.length < 10_000, `${context.length} characters`);
+    assert.match(context, /## d\//);
+    assert.match(context, /kg brief --summary/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

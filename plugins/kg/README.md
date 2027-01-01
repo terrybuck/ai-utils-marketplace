@@ -11,6 +11,7 @@ Automatic Knowledge Graph hooks and skills for local and remote agent sessions (
 - Export `KG_URL`, `KG_ACTOR`, and `PATH` into `CLAUDE_ENV_FILE` for later shell calls.
 - Run `kg sync && kg brief --summary` and inject the output into session context.
 - Read `.kg/snapshot.json` when the KG server is unreachable.
+- Brief each repository when the session starts in a folder that holds several repositories with a `.kg/` folder.
 
 ### Ingestion and Drift Detection (`SessionStart`)
 

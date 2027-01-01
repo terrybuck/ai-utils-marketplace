@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   bootstrapKgBinary,
   exportSessionEnv,
@@ -34,6 +34,7 @@ import {
 } from "./lib/nudge.mjs";
 import {
   detectProjectMarkers,
+  findChildKgWorkspaces,
   findKgWorkspace,
   readLastKgEvent,
   suggestGraphName,
@@ -131,10 +132,10 @@ function parseRemoteGraphNames(rawOutput) {
   return [];
 }
 
-function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env }) {
+function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env, sync = true }) {
   const graphName = workspace.config?.graph || suggestedGraph;
   if (conn.reachable && conn.trusted && kgBin) {
-    runKg(kgBin, ["sync"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 4000 });
+    if (sync) runKg(kgBin, ["sync"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 4000 });
     const brief = runKg(kgBin, ["brief", "--summary"], {
       cwd: workspace.root,
       url: conn.url,
@@ -155,16 +156,12 @@ const ACTOR_BY_HARNESS = {
   claude: "agent:claude",
 };
 
-async function handleSessionStart({ cwd, sessionId, harness, env }) {
-  const workspace = findKgWorkspace(cwd);
-  if (workspace.ignored) return null;
-
-  const conn = await resolveConnection({ configUrl: workspace.config?.url, env });
+async function connectKg({ configUrl, harness, env }) {
+  const conn = await resolveConnection({ configUrl, env });
   let kgBin = findKgBinary(env);
   if (!kgBin && conn.reachable && conn.trusted) {
     kgBin = await bootstrapKgBinary({ url: conn.url, env });
   }
-
   if (conn.trusted) {
     exportSessionEnv({
       envFile: env.CLAUDE_ENV_FILE,
@@ -173,6 +170,54 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
       actor: ACTOR_BY_HARNESS[harness] || "agent:claude",
     });
   }
+  return { conn, kgBin };
+}
+
+// The SessionStart hook is killed at 25 s, and one live brief can take 5 s.
+const MULTI_REPO_LIVE_BUDGET_MS = 15_000;
+// Claude Code moves hook output over 10,000 characters out of the context.
+const MULTI_REPO_TOTAL_CHARS = 8_000;
+
+function clipSection(text, maxChars) {
+  return text.length > maxChars ? `${text.slice(0, maxChars)}\n  ... run \`kg brief --summary\` here for the rest` : text;
+}
+
+async function briefChildWorkspaces({ workspaces, harness, env }) {
+  const { conn, kgBin } = await connectKg({ configUrl: null, harness, env });
+  const startedMs = Date.now();
+  const maxChars = Math.floor(MULTI_REPO_TOTAL_CHARS / workspaces.length);
+  const sections = workspaces.map((workspace) => {
+    const withinBudget = Date.now() - startedMs < MULTI_REPO_LIVE_BUDGET_MS;
+    const brief = pullKgBriefSection({
+      workspace,
+      conn: withinBudget ? conn : { ...conn, reachable: false },
+      kgBin,
+      suggestedGraph: suggestGraphName(workspace.root),
+      env,
+      // A sync rewrites .kg/ files, and most of these repositories are not the one the session will work on.
+      sync: false,
+    });
+    return clipSection(`## ${basename(workspace.root)}/\n${brief}`, maxChars);
+  });
+  return [
+    `This folder holds ${workspaces.length} repositories with a Knowledge Graph. Run \`kg\` inside the repository you work on.`,
+    ...sections,
+  ].join("\n\n");
+}
+
+async function handleSessionStart({ cwd, sessionId, harness, env }) {
+  const workspace = findKgWorkspace(cwd);
+  if (workspace.ignored) return null;
+
+  if (!workspace.kgDir && detectProjectMarkers(workspace.root).length === 0) {
+    const workspaces = findChildKgWorkspaces(workspace.root);
+    if (workspaces.length > 0) {
+      const context = await briefChildWorkspaces({ workspaces, harness, env });
+      return formatHookOutput({ event: "SessionStart", context, harness });
+    }
+  }
+
+  const { conn, kgBin } = await connectKg({ configUrl: workspace.config?.url, harness, env });
 
   const lastEvent = readLastKgEvent(workspace.kgDir);
   const previous = readSessionState(sessionId, workspace.root, env);

@@ -476,14 +476,14 @@ test("Jev score gates weak triggers and receives metadata only", async () => {
   }
 });
 
-function makeChildRepo(parent, name, { graph = name, title = `${name} task`, ignored = false, events = 1 } = {}) {
+function makeChildRepo(parent, name, { graph = name, title = `${name} task`, ignored = false, events = 1, url } = {}) {
   const kgDir = join(parent, name, ".kg");
   mkdirSync(kgDir, { recursive: true });
-  writeFileSync(join(kgDir, "config.json"), JSON.stringify({ graph }));
+  writeFileSync(join(kgDir, "config.json"), JSON.stringify({ graph, url }));
   const action = { id: `act:${name}`, label: "Action", props: { id: `act:${name}`, title, status: "in_progress" } };
   writeFileSync(join(kgDir, "snapshot.json"), JSON.stringify({ nodes: [action], edges: [] }));
-  const event = JSON.stringify({ seq: 1, ts: "2026-06-01T00:00:00Z", op: "upsert_action" });
-  writeFileSync(join(kgDir, "events.jsonl"), `${event}\n`.repeat(events));
+  const lines = Array.from({ length: events }, (_, i) => JSON.stringify({ seq: i + 1, ts: "2026-06-01T00:00:00Z", op: "upsert_action" }));
+  writeFileSync(join(kgDir, "events.jsonl"), `${lines.join("\n")}\n`);
   if (ignored) writeFileSync(join(parent, name, ".kgignore"), "");
 }
 
@@ -498,7 +498,7 @@ test("SessionStart briefs every child repository when started in their parent fo
     const out = runHook("SessionStart", { session_id: "multi", cwd: dir }, { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } });
     const context = out.hookSpecificOutput.additionalContext;
 
-    assert.match(context, /holds 2 repositories/);
+    assert.match(context, /Knowledge Graphs in this folder: 2\./);
     assert.match(context, /act:alpha: alpha task[\s\S]*act:beta: beta task/);
     assert.doesNotMatch(context, /hidden|no-graph/);
   } finally {
@@ -516,53 +516,150 @@ test("SessionStart briefs a graph once when a renamed repository still claims it
     const context = out.hookSpecificOutput.additionalContext;
 
     assert.match(context, /new-name task/);
-    assert.doesNotMatch(context, /old-name/);
+    assert.match(context, /Also the graph of: old-name/);
+    assert.doesNotMatch(context, /old-name task/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("SessionStart pulls live child briefs without syncing their .kg folders", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-live-"));
-  const home = mkdtempSync(join(tmpdir(), "kg-hook-multi-home-"));
+async function startKgServer({ graphs, delayMs = 0 } = {}) {
   const server = createServer((req, res) => {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end('{"status":"ok"}');
+    setTimeout(() => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "ok", graphs }));
+    }, delayMs);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    makeChildRepo(dir, "alpha");
-    makeChildRepo(dir, "beta");
-    const binDir = join(home, ".local", "bin");
-    const calls = join(home, "calls.log");
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+}
+
+async function withMultiRepoSession(run) {
+  const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-live-"));
+  const home = mkdtempSync(join(tmpdir(), "kg-hook-multi-home-"));
+  const binDir = join(home, ".local", "bin");
+  const calls = join(home, "calls.log");
+  const envFile = join(home, "env.sh");
+  const installKg = (body) => {
     mkdirSync(binDir, { recursive: true });
-    const kgBin = join(binDir, "kg");
-    writeFileSync(kgBin, `#!/bin/sh\necho "$1" >> "${calls}"\necho "LIVE $(basename "$PWD")"\n`);
-    chmodSync(kgBin, 0o755);
-
-    const url = `http://127.0.0.1:${server.address().port}`;
-    const out = await runHookAsync("SessionStart", { session_id: "multi-live", cwd: dir }, { cwd: dir, env: { HOME: home, KG_URL: url, PATH: `${binDir}:${process.env.PATH}` } });
-    const context = out.hookSpecificOutput.additionalContext;
-
-    assert.match(context, /LIVE alpha[\s\S]*LIVE beta/);
-    assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), ["brief", "brief"]);
+    writeFileSync(join(binDir, "kg"), `#!/bin/sh\necho "$1" >> "${calls}"\n${body}\n`);
+    chmodSync(join(binDir, "kg"), 0o755);
+  };
+  installKg('echo "LIVE $(basename "$PWD") from $KG_URL"');
+  const env = { HOME: home, CLAUDE_ENV_FILE: envFile, CLAUDE_PLUGIN_DATA: join(home, "data"), PATH: `${binDir}:${process.env.PATH}` };
+  const send = (event, payload = {}, extraEnv = {}) =>
+    runHookAsync(event, { session_id: "multi-live", cwd: dir, ...payload }, { cwd: dir, env: { ...env, ...extraEnv } });
+  try {
+    await run({ dir, calls, envFile, installKg, send });
   } finally {
-    server.close();
     rmSync(dir, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
   }
-});
+}
+
+test("SessionStart pulls live child briefs without syncing or changing their .kg folders", () =>
+  withMultiRepoSession(async ({ dir, calls, envFile, send }) => {
+    const server = await startKgServer();
+    try {
+      makeChildRepo(dir, "alpha");
+      makeChildRepo(dir, "beta");
+      const before = readFileSync(join(dir, "alpha", ".kg", "events.jsonl"), "utf8");
+
+      const out = await send("SessionStart", {}, { KG_URL: server.url });
+
+      assert.match(out.hookSpecificOutput.additionalContext, /LIVE alpha[\s\S]*LIVE beta/);
+      assert.deepEqual(readFileSync(calls, "utf8").trim().split("\n"), ["brief", "brief"]);
+      assert.equal(readFileSync(join(dir, "alpha", ".kg", "events.jsonl"), "utf8"), before);
+      assert.match(readFileSync(envFile, "utf8"), new RegExp(`KG_URL='${server.url}'`));
+    } finally {
+      server.close();
+    }
+  }));
+
+test("SessionStart briefs each child from its own server and exports no shared KG_URL", () =>
+  withMultiRepoSession(async ({ dir, envFile, send }) => {
+    const one = await startKgServer();
+    const two = await startKgServer();
+    try {
+      makeChildRepo(dir, "alpha", { url: one.url });
+      makeChildRepo(dir, "beta", { url: two.url });
+
+      const context = (await send("SessionStart")).hookSpecificOutput.additionalContext;
+
+      assert.ok(context.includes(`LIVE alpha from ${one.url}`), context);
+      assert.ok(context.includes(`LIVE beta from ${two.url}`), context);
+      assert.doesNotMatch(readFileSync(envFile, "utf8"), /KG_URL/);
+    } finally {
+      one.close();
+      two.close();
+    }
+  }));
+
+test("SessionStart uses the snapshot of a child whose server graph is missing or behind", () =>
+  withMultiRepoSession(async ({ dir, send }) => {
+    const server = await startKgServer({ graphs: [{ graph: "alpha", db_last_seq: 3 }, { graph: "beta", db_last_seq: 1 }] });
+    try {
+      makeChildRepo(dir, "alpha", { events: 3 });
+      makeChildRepo(dir, "beta", { events: 3 });
+      makeChildRepo(dir, "gamma");
+
+      const context = (await send("SessionStart", {}, { KG_URL: server.url })).hookSpecificOutput.additionalContext;
+
+      assert.match(context, /LIVE alpha/);
+      assert.match(context, /is behind[^#]*beta task/);
+      assert.match(context, /is behind[^#]*gamma task/);
+    } finally {
+      server.close();
+    }
+  }));
+
+test("SessionStart prints every child within the hook limit when live briefs hang", () =>
+  withMultiRepoSession(async ({ dir, installKg, send }) => {
+    const server = await startKgServer();
+    try {
+      installKg("exec sleep 30");
+      for (const name of ["a", "b", "c", "d", "e", "f"]) makeChildRepo(dir, name);
+
+      const startedMs = Date.now();
+      const out = await send("SessionStart", {}, { KG_URL: server.url });
+
+      assert.ok(Date.now() - startedMs < 23_000, `${Date.now() - startedMs} ms`);
+      assert.match(out.hookSpecificOutput.additionalContext, /a task[\s\S]*f task/);
+    } finally {
+      server.close();
+    }
+  }));
+
+test("A session started in the parent folder gives no reminder after a child graph was updated", () =>
+  withMultiRepoSession(async ({ dir, send }) => {
+    const offline = { KG_URL: "http://127.0.0.1:1" };
+    makeChildRepo(dir, "alpha");
+    const repo = join(dir, "alpha");
+    git(["init"], repo);
+    git(["add", "."], repo);
+    git(["commit", "-m", "init"], repo);
+    await send("SessionStart", {}, offline);
+
+    const events = join(repo, ".kg", "events.jsonl");
+    writeFileSync(events, `${readFileSync(events, "utf8")}{"seq":2,"ts":"2026-06-02T00:00:00Z","op":"upsert_action"}\n`);
+    writeFileSync(join(repo, "code.js"), "1;\n");
+
+    const commit = { cwd: repo, tool_name: "Bash", tool_input: { command: "git commit -m x" } };
+    assert.equal(await send("PostToolUse", commit, offline), null);
+    assert.equal(await send("Stop", { cwd: repo }, offline), null);
+  }));
 
 test("SessionStart clips long child briefs so the output stays in the session context", () => {
   const dir = mkdtempSync(join(tmpdir(), "kg-hook-multi-long-"));
   try {
-    for (const name of ["a", "b", "c", "d"]) makeChildRepo(dir, name, { title: "x".repeat(5000) });
+    const names = Array.from({ length: 60 }, (_, i) => `repo-${i}`);
+    for (const name of names) makeChildRepo(dir, name, { title: "x".repeat(5000) });
 
     const out = runHook("SessionStart", { session_id: "multi-long", cwd: dir }, { cwd: dir, env: { KG_URL: "http://127.0.0.1:1" } });
     const context = out.hookSpecificOutput.additionalContext;
 
     assert.ok(context.length < 10_000, `${context.length} characters`);
-    assert.match(context, /## d\//);
+    assert.match(context, /## repo-59\//);
     assert.match(context, /kg brief --summary/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

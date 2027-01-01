@@ -43,16 +43,19 @@ export function findKgWorkspace(startDir) {
 function keepFullestPerGraph(workspaces) {
   const byGraph = new Map();
   for (const workspace of workspaces) {
-    const graph = workspace.config?.graph || workspace.root;
-    const count = readLastKgEvent(workspace.kgDir)?.count || 0;
-    const kept = byGraph.get(graph);
-    if (!kept || count > kept.count) byGraph.set(graph, { workspace, count });
+    const { graph, url = "" } = workspace.config || {};
+    const key = graph ? `${url} ${graph}` : workspace.root;
+    byGraph.set(key, [...(byGraph.get(key) || []), { workspace, count: readLastKgEvent(workspace.kgDir)?.count || 0 }]);
   }
-  return [...byGraph.values()].map(({ workspace }) => workspace);
+  return [...byGraph.values()].map((claims) => {
+    const [kept, ...others] = claims.sort((a, b) => b.count - a.count);
+    return { ...kept.workspace, sameGraphAs: others.map(({ workspace }) => basename(workspace.root)) };
+  });
 }
 
 /**
  * Find KG workspaces one level below dir, for sessions that start in a folder holding several repositories.
+ * Repositories left out because another one holds the same graph are named in its `sameGraphAs`.
  */
 export function findChildKgWorkspaces(dir) {
   let entries;
@@ -62,7 +65,7 @@ export function findChildKgWorkspaces(dir) {
     return [];
   }
   const workspaces = entries
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
     .map((entry) => join(resolve(dir), entry.name))
     .filter((root) => existsSync(join(root, ".kg", "config.json")))
     .map((root) => findKgWorkspace(root))

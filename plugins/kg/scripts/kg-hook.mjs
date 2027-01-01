@@ -132,7 +132,7 @@ function parseRemoteGraphNames(rawOutput) {
   return [];
 }
 
-function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env, sync = true }) {
+function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env, sync = true, timeoutMs = 5000 }) {
   const graphName = workspace.config?.graph || suggestedGraph;
   if (conn.reachable && conn.trusted && kgBin) {
     if (sync) runKg(kgBin, ["sync"], { cwd: workspace.root, url: conn.url, env, timeoutMs: 4000 });
@@ -140,7 +140,7 @@ function pullKgBriefSection({ workspace, conn, kgBin, suggestedGraph, env, sync 
       cwd: workspace.root,
       url: conn.url,
       env,
-      timeoutMs: 5000,
+      timeoutMs,
     });
     if (brief.ok && brief.stdout) {
       return `[KG ${conn.mode}: ${graphName} @ ${conn.url}]\n${brief.stdout}`;
@@ -156,68 +156,123 @@ const ACTOR_BY_HARNESS = {
   claude: "agent:claude",
 };
 
-async function connectKg({ configUrl, harness, env }) {
-  const conn = await resolveConnection({ configUrl, env });
-  let kgBin = findKgBinary(env);
-  if (!kgBin && conn.reachable && conn.trusted) {
-    kgBin = await bootstrapKgBinary({ url: conn.url, env });
-  }
-  if (conn.trusted) {
+async function findOrBootstrapKg(conns, env) {
+  const existing = findKgBinary(env);
+  if (existing) return existing;
+  const source = conns.find((conn) => conn.reachable && conn.trusted);
+  return source ? bootstrapKgBinary({ url: source.url, env }) : null;
+}
+
+async function connectKg({ configUrls, harness, env }) {
+  const conns = await Promise.all(configUrls.map((configUrl) => resolveConnection({ configUrl, env })));
+  const kgBin = await findOrBootstrapKg(conns, env);
+  if (conns.every((conn) => conn.trusted)) {
+    const urls = new Set(conns.map((conn) => conn.url));
     exportSessionEnv({
       envFile: env.CLAUDE_ENV_FILE,
-      url: conn.url,
+      // KG_URL overrides every repository's own server, so export it only when they all use the same one.
+      url: urls.size === 1 ? conns[0].url : null,
       kgBin,
       actor: ACTOR_BY_HARNESS[harness] || "agent:claude",
     });
   }
-  return { conn, kgBin };
+  return { conns, kgBin };
 }
 
-// The SessionStart hook is killed at 25 s, and one live brief can take 5 s.
-const MULTI_REPO_LIVE_BUDGET_MS = 15_000;
+// The SessionStart hook is killed at 25 s, so live calls end early enough to still print the snapshots.
+const MULTI_REPO_DEADLINE_MS = 20_000;
+const LIVE_BRIEF_TIMEOUT_MS = 5_000;
+const MIN_LIVE_BRIEF_MS = 1_000;
 // Claude Code moves hook output over 10,000 characters out of the context.
 const MULTI_REPO_TOTAL_CHARS = 8_000;
+const CLIP_NOTE = "\n  ... run `kg brief --summary` here for the rest";
 
 function clipSection(text, maxChars) {
-  return text.length > maxChars ? `${text.slice(0, maxChars)}\n  ... run \`kg brief --summary\` here for the rest` : text;
+  return text.length > maxChars ? `${text.slice(0, Math.max(0, maxChars - CLIP_NOTE.length))}${CLIP_NOTE}` : text;
 }
 
-async function briefChildWorkspaces({ workspaces, harness, env }) {
-  const { conn, kgBin } = await connectKg({ configUrl: null, harness, env });
-  const startedMs = Date.now();
+// Without a sync, the server can lack the graph or trail the committed events, and would then brief too little.
+function isServerBehind(conn, workspace) {
+  const graphs = conn.health?.graphs;
+  if (!conn.reachable || !Array.isArray(graphs)) return false;
+  const serverSeq = graphs.find((g) => g?.graph === workspace.config?.graph)?.db_last_seq || 0;
+  return serverSeq < (readLastKgEvent(workspace.kgDir)?.seq || 0);
+}
+
+function briefChildWorkspace({ workspace, conn, kgBin, env, remainingMs }) {
+  const behind = isServerBehind(conn, workspace);
+  const live = !behind && remainingMs >= MIN_LIVE_BRIEF_MS;
+  const brief = pullKgBriefSection({
+    workspace,
+    conn: live ? conn : { ...conn, reachable: false },
+    kgBin,
+    suggestedGraph: suggestGraphName(workspace.root),
+    env,
+    // A sync rewrites .kg/ files, and most of these repositories are not the one the session will work on.
+    sync: false,
+    timeoutMs: Math.min(LIVE_BRIEF_TIMEOUT_MS, remainingMs),
+  });
+  const lines = [`## ${basename(workspace.root)}/`];
+  if (workspace.sameGraphAs.length > 0) lines.push(`Also the graph of: ${workspace.sameGraphAs.join(", ")} (fewer events, not shown)`);
+  if (behind) lines.push(`The server at ${conn.url} is behind this repository's .kg/ folder. Run \`kg sync\` here before you use it.`);
+  return [...lines, brief].join("\n");
+}
+
+async function briefChildWorkspaces({ workspaces, harness, env, startedMs }) {
+  const configUrls = [...new Set(workspaces.map((workspace) => workspace.config?.url || null))];
+  const { conns, kgBin } = await connectKg({ configUrls, harness, env });
   const maxChars = Math.floor(MULTI_REPO_TOTAL_CHARS / workspaces.length);
   const sections = workspaces.map((workspace) => {
-    const withinBudget = Date.now() - startedMs < MULTI_REPO_LIVE_BUDGET_MS;
-    const brief = pullKgBriefSection({
-      workspace,
-      conn: withinBudget ? conn : { ...conn, reachable: false },
-      kgBin,
-      suggestedGraph: suggestGraphName(workspace.root),
-      env,
-      // A sync rewrites .kg/ files, and most of these repositories are not the one the session will work on.
-      sync: false,
-    });
-    return clipSection(`## ${basename(workspace.root)}/\n${brief}`, maxChars);
+    const conn = conns[configUrls.indexOf(workspace.config?.url || null)];
+    const remainingMs = MULTI_REPO_DEADLINE_MS - (Date.now() - startedMs);
+    return clipSection(briefChildWorkspace({ workspace, conn, kgBin, env, remainingMs }), maxChars);
   });
   return [
-    `This folder holds ${workspaces.length} repositories with a Knowledge Graph. Run \`kg\` inside the repository you work on.`,
+    `Knowledge Graphs in this folder: ${workspaces.length}. Run \`kg\` inside the repository you work on.`,
     ...sections,
   ].join("\n\n");
 }
 
+// One state file serves every child repository, so event counts are kept per .kg folder.
+function startMultiRepoState({ sessionId, root, workspaces, env }) {
+  const nowMs = Date.now();
+  const childEventCounts = Object.fromEntries(
+    workspaces.map(({ kgDir }) => [kgDir, readLastKgEvent(kgDir)?.count || 0]),
+  );
+  writeSessionState(
+    sessionId,
+    root,
+    {
+      ...keepThrottle(readSessionState(sessionId, root, env)),
+      startedAtMs: nowMs,
+      baselineMs: nowMs,
+      childEventCounts,
+      stopNudged: false,
+    },
+    env,
+  );
+}
+
+// Resume and compaction must not reset the nudge budget.
+function keepThrottle({ nudgeCount, lastNudgeMs, sig }) {
+  return nudgeCount == null ? {} : { nudgeCount, lastNudgeMs, sig };
+}
+
 async function handleSessionStart({ cwd, sessionId, harness, env }) {
+  const startedMs = Date.now();
   const workspace = findKgWorkspace(cwd);
   if (workspace.ignored) return null;
 
   if (!workspace.kgDir && detectProjectMarkers(workspace.root).length === 0) {
     const workspaces = findChildKgWorkspaces(workspace.root);
     if (workspaces.length > 0) {
-      const context = await briefChildWorkspaces({ workspaces, harness, env });
+      const context = await briefChildWorkspaces({ workspaces, harness, env, startedMs });
+      startMultiRepoState({ sessionId, root: workspace.root, workspaces, env });
       return formatHookOutput({ event: "SessionStart", context, harness });
     }
   }
 
-  const { conn, kgBin } = await connectKg({ configUrl: workspace.config?.url, harness, env });
+  const { conns: [conn], kgBin } = await connectKg({ configUrls: [workspace.config?.url], harness, env });
 
   const lastEvent = readLastKgEvent(workspace.kgDir);
   const previous = readSessionState(sessionId, workspace.root, env);
@@ -228,12 +283,7 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
     sessionId,
     workspace.root,
     {
-      // Keep throttle state so resume and compaction do not reset the nudge budget.
-      ...(previous.nudgeCount != null && {
-        nudgeCount: previous.nudgeCount,
-        lastNudgeMs: previous.lastNudgeMs,
-        sig: previous.sig,
-      }),
+      ...keepThrottle(previous),
       startedAtMs: Date.now(),
       initialEventMtimeMs: lastEvent?.mtimeMs || 0,
       initialEventCount: lastEvent?.count || 0,
@@ -297,7 +347,8 @@ async function handleSessionStart({ cwd, sessionId, harness, env }) {
 function wasKgUpdatedInSession(kgDir, state) {
   const lastEvent = readLastKgEvent(kgDir);
   if (!lastEvent) return false;
-  if (state.initialEventCount != null && lastEvent.count > state.initialEventCount) return true;
+  const initialCount = state.childEventCounts?.[kgDir] ?? state.initialEventCount;
+  if (initialCount != null && lastEvent.count > initialCount) return true;
   if (state.initialEventMtimeMs && lastEvent.mtimeMs > state.initialEventMtimeMs) return true;
   if (state.startedAtMs && lastEvent.mtimeMs >= state.startedAtMs) return true;
   return false;

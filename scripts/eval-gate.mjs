@@ -32,6 +32,13 @@ export function runAllEvalGates({ repoRoot = REPO_ROOT, evalsDir = join(repoRoot
   };
 }
 
+function auditBullets(reports, key) {
+  return reports.flatMap((r) => {
+    const messages = r.audit?.[key] ?? [];
+    return messages.map((message) => `- \`${r.suite}\`: ${message}`);
+  });
+}
+
 export function formatGateMarkdown(result) {
   const lines = [
     `## AI Eval Gate: ${result.status.toUpperCase()}`,
@@ -48,11 +55,11 @@ export function formatGateMarkdown(result) {
       `| ${r.suite} | ${r.status.toUpperCase()} | ${m.passed}/${m.total} | ${m.precision} / ${m.recall} | ${flips} | ${auditLabel} | ${mde} |`,
     );
   }
-  const warnings = result.reports.flatMap((r) => (r.audit?.warnings ?? []).map((w) => `- \`${r.suite}\`: ${w}`));
+  const warnings = auditBullets(result.reports, "warnings");
   if (warnings.length > 0) {
     lines.push("", "**Advisory Warnings**", ...warnings);
   }
-  const errors = result.reports.flatMap((r) => (r.audit?.errors ?? []).map((e) => `- \`${r.suite}\`: ${e}`));
+  const errors = auditBullets(result.reports, "errors");
   if (errors.length > 0) {
     lines.push("", "**Blocking Audit Errors**", ...errors);
   }

@@ -217,3 +217,23 @@ test("eval-gate discovers all suites, runs deterministic + invariance checks, an
   });
   assert.match(cliOut, /## AI Eval Gate: PASS/);
 });
+
+test("formatGateMarkdown lists audit warnings and blocking errors per suite", () => {
+  const report = (suite, audit) => ({
+    suite,
+    status: "fail",
+    triggers: [],
+    triggerMetrics: { passed: 0, total: 0, precision: 0, recall: 0 },
+    audit,
+  });
+  const md = formatGateMarkdown({
+    status: "fail",
+    reports: [
+      report("alpha", { passed: false, warnings: ["few cases"], errors: ["no positives", "no negatives"] }),
+      report("beta", undefined),
+    ],
+  });
+  assert.ok(md.includes("**Advisory Warnings**\n- `alpha`: few cases\n"));
+  assert.ok(md.includes("**Blocking Audit Errors**\n- `alpha`: no positives\n- `alpha`: no negatives\n"));
+  assert.ok(!md.includes("- `beta`:"));
+});

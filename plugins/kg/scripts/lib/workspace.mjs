@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -37,6 +37,40 @@ export function findKgWorkspace(startDir) {
     dir = parent;
   }
   return { root: resolve(startDir || process.cwd()), ignored: false, kgDir: null, config: null };
+}
+
+// Two repositories can claim one graph after a rename; the one with more events holds the current history.
+function keepFullestPerGraph(workspaces) {
+  const byGraph = new Map();
+  for (const workspace of workspaces) {
+    const { graph, url = "" } = workspace.config || {};
+    const key = graph ? `${url} ${graph}` : workspace.root;
+    byGraph.set(key, [...(byGraph.get(key) || []), { workspace, count: readLastKgEvent(workspace.kgDir)?.count || 0 }]);
+  }
+  return [...byGraph.values()].map((claims) => {
+    const [kept, ...others] = claims.sort((a, b) => b.count - a.count);
+    return { ...kept.workspace, sameGraphAs: others.map(({ workspace }) => basename(workspace.root)) };
+  });
+}
+
+/**
+ * Find KG workspaces one level below dir, for sessions that start in a folder holding several repositories.
+ * Repositories left out because another one holds the same graph are named in its `sameGraphAs`.
+ */
+export function findChildKgWorkspaces(dir) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const workspaces = entries
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+    .map((entry) => join(resolve(dir), entry.name))
+    .filter((root) => existsSync(join(root, ".kg", "config.json")))
+    .map((root) => findKgWorkspace(root))
+    .filter((workspace) => !workspace.ignored);
+  return keepFullestPerGraph(workspaces).sort((a, b) => a.root.localeCompare(b.root));
 }
 
 /**

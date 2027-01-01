@@ -83,7 +83,8 @@ Create `code-reviewer` and `test-reviewer` with `create_session` in parallel.
 Set `kickoff.agent` to `"code-reviewer"` or `"test-reviewer"`.
 Run both read-only in the referee worktree on `<referee-branch>`.
 Set `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. The harness or external routing selects the model for each role.
+Do not set `kickoff.model`, unless your kickoff prompt has `models`. Then follow "Model routing" in
+`handoff-protocol.md`.
 Use the reviewer kickoff fields in `handoff-protocol.md`.
 Wait for `CODE_REVIEW_DONE` and `TEST_REVIEW_DONE`.
 
@@ -92,7 +93,8 @@ Wait for `CODE_REVIEW_DONE` and `TEST_REVIEW_DONE`.
 Create the enforcer with `create_session`. Set `kickoff.agent: "enforcer"`,
 `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
 Set `workspace_type: "worktree"` and `base_branch` to your branch.
-Do not set `kickoff.model`. The harness or external routing selects the model for each role.
+Do not set `kickoff.model`, unless your kickoff prompt has `models`. Then follow "Model routing" in
+`handoff-protocol.md`.
 
 Use the kickoff fields in `handoff-protocol.md`. Name the failing gate keys from the result file.
 Write each review finding in one short line. Do not copy diffs or logs.

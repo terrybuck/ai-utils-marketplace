@@ -35,7 +35,8 @@ Write all output in Simplified Technical English. Use the terms in `CONTEXT.md`.
 
 Create player and referee with `create_session`. Set `kickoff.agent`, `kickoff.mode:
 "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. The harness or external routing selects the model for each role.
+Do not set `kickoff.model`, unless your kickoff prompt has `models`. Then follow "Model routing" in
+`handoff-protocol.md`.
 
 ## Sources of truth
 

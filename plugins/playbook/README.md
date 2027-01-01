@@ -13,6 +13,7 @@ ADR-driven vertical-slice delivery with seven agents.
 | `enforcer` | Fixes what failed validation. Never weakens tests or changes thresholds. Never runs the gates. |
 
 Agent files do not pin models. The harness or external routing selects the model for each role.
+An external router sends its choice in the `models` kickoff field. See "Model routing" in `references/handoff-protocol.md`.
 Agents hand off by session messages only.
 
 ## Flow
@@ -70,6 +71,7 @@ node --test "tests/*.test.mjs"
 |---|---|
 | `scripts/toolchain.mjs` | `detect`, `setup`, `verify` |
 | `scripts/gate.mjs` | `prepare`, `run --base <ref>`, `summary`, `verdict` |
+| `scripts/coach-orchestrator.mjs` | `init`, `event`, `next`, `status`, `recover`. Saves the slice plan so that a program can drive it. `init` and `event` read JSON from standard input |
 | `scripts/legacy-issues.mjs` | Files old-code issues, deduped by tool, file, and symbol |
 | `scripts/adr-watch.mjs` | Lists approved ADR issues that the coach has not planned. Uses no model, so you can run it on a schedule |
 

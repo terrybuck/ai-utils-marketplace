@@ -62,6 +62,12 @@ export function claimPr({ pr, repo, exec = execFileSync }) {
   return { claimed: Number(pr), label: "review:in-progress" };
 }
 
+export function releasePr({ pr, repo, exec = execFileSync }) {
+  const repoArgs = repo ? ["--repo", repo] : [];
+  exec("gh", ["pr", "edit", String(pr), "--remove-label", "review:in-progress", ...repoArgs], { stdio: "ignore" });
+  return { released: Number(pr), label: "review:needed" };
+}
+
 export function completePr({ pr, verdict, repo, retryAttempted = false, exec = execFileSync }) {
   const repoArgs = repo ? ["--repo", repo] : [];
   const finalLabel = verdict === "pass" ? "review:pass" : "review:changes-requested";
@@ -117,6 +123,9 @@ export function runCli(argv, deps = {}) {
 
   if (flags.claim) {
     return { exitCode: 0, output: claimPr({ pr: flags.claim, repo, exec }) };
+  }
+  if (flags.release) {
+    return { exitCode: 0, output: releasePr({ pr: flags.release, repo, exec }) };
   }
   if (flags.complete) {
     const verdict = flags.verdict === "pass" ? "pass" : "changes-requested";

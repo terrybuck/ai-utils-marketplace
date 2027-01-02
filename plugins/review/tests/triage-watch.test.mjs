@@ -11,6 +11,7 @@ import {
   evaluatePrecision,
   extractQueuedRoles,
   recordMetrics,
+  releasePr,
   runCli as runWatchCli,
   selectPendingReviews,
 } from "../scripts/review-watch.mjs";
@@ -186,4 +187,14 @@ test("review-watch selects pending PRs, claims, completes, and tracks precision 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("review-watch --release drops the claim and leaves the PR queued", () => {
+  const calls = [];
+  const exec = (cmd, args) => calls.push([cmd, ...args].join(" "));
+  const res = runWatchCli(["--release", "4", "--repo", "o/r"], { exec });
+  assert.deepEqual(res, { exitCode: 0, output: { released: 4, label: "review:needed" } });
+  assert.deepEqual(calls, ["gh pr edit 4 --remove-label review:in-progress --repo o/r"]);
+  assert.equal(releasePr({ pr: 5, exec }).released, 5);
+  assert.equal(calls[1], "gh pr edit 5 --remove-label review:in-progress");
 });

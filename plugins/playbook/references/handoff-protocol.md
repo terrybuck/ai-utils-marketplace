@@ -8,7 +8,7 @@ The referee prints it with `gate.mjs verdict` and writes it in the PR body and i
 
 - Create each role with `create_session`. Set `kickoff.agent`, `kickoff.mode: "interactive"`,
   `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-- Do not set `kickoff.model` for any role. The harness or external routing selects the model.
+- Follow "Model routing" below before you set `kickoff.model`.
 - An idle notice carries no result. Send the result message with `send_session_message`
   before the session goes idle.
 - Reply to the creator session named in the kickoff prompt.
@@ -19,7 +19,15 @@ The referee prints it with `gate.mjs verdict` and writes it in the PR body and i
 ## Model routing
 
 Agent files do not pin models. The harness or external routing selects the model for each role.
-Do not set `kickoff.model` in any kickoff prompt.
+An external router, such as the KG Factory runner, sends its choice in the `models` kickoff field.
+
+- When your kickoff prompt has `models`, find the role that you start. Set `kickoff.model` to its model.
+- When `models` is absent or does not name the role, do not set `kickoff.model`.
+- Copy the `models` line into each kickoff prompt that you write.
+- Never choose or change a model yourself.
+
+The coach can put `modelTier` (`fast`, `standard`, or `frontier`) on a slice in the plan.
+The tier states how hard the slice is. The router turns the tier into a model.
 
 ## Plugin path
 
@@ -41,6 +49,7 @@ base: <slice base branch>
 player_branch: <player branch>        (referee only)
 player_gate_result: <absolute path>   (referee only)
 player_reports: <absolute paths>      (referee only)
+models: <role>=<model>, ...           (optional, set by an external router)
 pr: <pull request number>             (review feedback only)
 attempt: <n>
 ```
@@ -54,7 +63,7 @@ Gate runs use `base` so that the whole slice is the Blocking scope.
 
 The referee creates `code-reviewer` and `test-reviewer` in parallel with `create_session`.
 Set `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. Each reviewer prompt has these fields:
+Follow "Model routing" for `kickoff.model`. Each reviewer prompt has these fields:
 
 ```text
 role: code-reviewer | test-reviewer
@@ -70,7 +79,7 @@ attempt: <0-3>
 
 The referee creates the enforcer with `create_session`. Set `kickoff.agent: "enforcer"`,
 `kickoff.mode: "interactive"`, `coordinate_with_creator: true`, and `notify_on_idle: "always"`.
-Do not set `kickoff.model`. Set `workspace_type: "worktree"` and set `base_branch` to the
+Follow "Model routing" for `kickoff.model`. Set `workspace_type: "worktree"` and set `base_branch` to the
 referee branch. The enforcer prompt has these fields:
 
 ```text
